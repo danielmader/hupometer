@@ -18,6 +18,7 @@ from ..config import VideoConfig
 from ..events import OperationTick
 from .counter import VehicleCounter
 from .detector import Detection, MotionDetector, Preprocessor
+from .night import LightDetector, NightSwitch
 from .source import Frame, VideoSource, VideoSourceError, create_source
 
 log = logging.getLogger(__name__)
@@ -49,6 +50,8 @@ class VideoPipeline:
         self.pace_files = pace_files  # Videodateien in Echtzeit abspielen (Vorschau)
         self.pre = Preprocessor(cfg)
         self.detector = MotionDetector(cfg.detector, cfg.roi.polygon)
+        self.night = NightSwitch(cfg.night)
+        self.lights = LightDetector(cfg.night)
         self.counter: Optional[VehicleCounter] = None
         self._wall_offset: Optional[float] = None
         self._last_t: Optional[float] = None
@@ -117,6 +120,9 @@ class VideoPipeline:
             log.info("Verarbeitungsauflösung %dx%d", w, h)
 
         detections = self.detector.detect(image)
+        if self._update_night_mode(image, frame.t) and not self.detector.warming_up:
+            assert self.detector.last_mask is not None
+            detections = self.lights.detect(image, self.detector.last_mask)
         complete = [self.detector.fully_visible(d, w, h) for d in detections]
         for ev in self.counter.process(detections, complete, frame.t):
             self.sink(ev)
@@ -124,6 +130,23 @@ class VideoPipeline:
         self._account(frame.t)
         if self.frame_hook is not None:
             self.frame_hook(image, detections, self)
+
+    def _update_night_mode(self, image: np.ndarray, t: float) -> bool:
+        """Tag/Nacht nach der Helligkeit im Auswertebereich. Beim Wechsel
+        werden laufende Spuren abgeschlossen, damit keine Spur beide
+        Erkennungsarten mischt."""
+        import cv2
+
+        assert self.counter is not None
+        roi = self.detector.roi_mask(image.shape[1], image.shape[0])
+        brightness = float(np.mean(cv2.mean(image, mask=roi)[:3]))
+        night = self.night.update(brightness, t)
+        if night != self.counter.night_mode:
+            for ev in self.counter.finish():
+                self.sink(ev)
+            self.counter.night_mode = night
+            log.info("Nachtmodus %s (Helligkeit %.0f)", "an" if night else "aus", brightness)
+        return night
 
     def _account(self, t: float) -> None:
         self.frames_total += 1
@@ -162,4 +185,5 @@ class VideoPipeline:
         tracks = len(self.counter.tracker.tracks) if self.counter else 0
         totals = ", ".join(f"{k}={v}" for k, v in self.counter.totals.items()) if self.counter else "–"
         warm = " (lernt Hintergrund)" if self.detector.warming_up else ""
-        return f"Video: {self.fps:.1f} fps, {tracks} Spuren aktiv, gezählt: {totals}{warm}"
+        night = ", Nachtmodus" if self.counter is not None and self.counter.night_mode else ""
+        return f"Video: {self.fps:.1f} fps{night}, {tracks} Spuren aktiv, gezählt: {totals}{warm}"

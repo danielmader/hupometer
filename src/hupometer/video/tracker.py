@@ -48,12 +48,23 @@ class Track:
         step = self.centroid - prev
         return self.centroid + step * (1 + self.missed)
 
+    def overlaps_prediction(self, det: Detection) -> bool:
+        """Überlappt ``det`` den letzten Rahmen, verschoben an die vorhergesagte Position?"""
+        last = self.last.det
+        dx, dy = self.predicted_centroid() - self.centroid
+        x, y = last.x + dx, last.y + dy
+        return x < det.x + det.w and det.x < x + last.w and y < det.y + det.h and det.y < y + last.h
+
 
 class CentroidTracker:
     def __init__(self, cfg: TrackerConfig):
         self.cfg = cfg
         self.tracks: dict[int, Track] = {}
         self._ids = itertools.count(1)
+        #: Auch zuordnen, wenn sich die Rahmen überlappen. Nachts wächst eine
+        #: Lichtgruppe sprunghaft, wenn ein weiteres Licht ins Bild kommt; ihr
+        #: Schwerpunkt springt dann weiter als das enge Tor erlaubt.
+        self.match_overlap = False
 
     def update(self, detections: list[Detection], t: float, complete: list[bool]) -> tuple[list[Track], list[Track]]:
         """Ordnet Detektionen zu.
@@ -76,7 +87,12 @@ class CentroidTracker:
                     for tr in track_list
                 ]
             )
-            for ti, di in zip(*np.nonzero(dist <= gates[:, None])):
+            ok = dist <= gates[:, None]
+            if self.match_overlap:
+                for ti, tr in enumerate(track_list):
+                    if len(tr.observations) >= 2:
+                        ok[ti] |= [tr.overlaps_prediction(d) for d in detections]
+            for ti, di in zip(*np.nonzero(ok)):
                 pairs.append((float(dist[ti, di]), int(ti), int(di)))
             pairs.sort()
 

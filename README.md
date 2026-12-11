@@ -24,6 +24,7 @@ Mikrofon ─► FFT je 128 ms ─► Grundton + Harmonische ─► Ereignislogik
 | Fahrzeuge zählen, je Richtung | Hintergrundsubtraktion (OpenCV MOG2), Tracking, Zähllinie | kein neuronales Netz, läuft auf dem Pi 2 |
 | Geschwindigkeit | Homographie Bild → Fahrbahn aus 4 vermessenen Punkten, Ausgleichsgerade über die ganze Spur | statistisch brauchbar, kein Messgerät |
 | Größenklasse | Länge entlang der Fahrbahn (m) oder Fläche (px) | Zweirad / Pkw / Transporter / Lkw – grob |
+| Nachtmodus | Scheinwerfer und Rücklichter statt Bewegungsflecken, Umschalten nach Helligkeit | nachts ohne Größenklasse |
 | Hupen zählen | Spektralanalyse: harmonischer Grundton 200–800 Hz, Pegel über Grundgeräusch, Dauer | Sirenen/Alarmanlagen (lange Töne) werden getrennt erfasst |
 | Abdeckung | Sekunden tatsächlich ausgewerteter Video-/Audiozeit je Intervall | zeigt Ausfälle und Lücken |
 

@@ -111,6 +111,20 @@ class ClassifyConfig:
 
 
 @dataclass(frozen=True)
+class NightConfig:
+    mode: str
+    enter_below: float
+    leave_above: float
+    brightness_window_s: float
+    light_threshold: int
+    min_light_area_px: float
+    group_gap_x_px: float
+    group_gap_y_px: float
+    vehicle_length_px: float
+    vehicle_class: str
+
+
+@dataclass(frozen=True)
 class VideoConfig:
     enabled: bool
     backend: str
@@ -131,6 +145,7 @@ class VideoConfig:
     counting: CountingConfig
     speed: SpeedConfig
     classify: ClassifyConfig
+    night: NightConfig
 
 
 @dataclass(frozen=True)
@@ -370,6 +385,18 @@ def validate(cfg: Config) -> None:
     )
     finite = [m for m in maxima if m is not None]
     _check(finite == sorted(finite), "video.classify.classes: 'max'-Werte müssen aufsteigend sein")
+    n = v.night
+    _check(n.mode in {"auto", "on", "off"}, "video.night.mode muss 'auto', 'on' oder 'off' sein")
+    _check(
+        0 <= n.enter_below < n.leave_above <= 255,
+        "video.night: 0 <= enter_below < leave_above <= 255 (Abstand verhindert Hin-und-her-Schalten)",
+    )
+    _check(n.brightness_window_s > 0, "video.night.brightness_window_s muss > 0 sein")
+    _check(1 <= n.light_threshold <= 255, "video.night.light_threshold muss zwischen 1 und 255 liegen")
+    _check(n.min_light_area_px >= 1, "video.night.min_light_area_px muss >= 1 sein")
+    _check(n.group_gap_x_px >= 0 and n.group_gap_y_px >= 0, "video.night.group_gap_*_px müssen >= 0 sein")
+    _check(n.vehicle_length_px > 0, "video.night.vehicle_length_px muss > 0 sein")
+    _check(bool(n.vehicle_class), "video.night.vehicle_class darf nicht leer sein")
 
     # Audio
     h = a.horn

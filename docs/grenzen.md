@@ -8,9 +8,15 @@ Ehrliche Erwartung bei guter Montage:
   Fahrzeuge, die sich verdecken oder dicht hintereinander fahren (werden zu
   einem verschmolzen), Stau (stehende Fahrzeuge werden zum Hintergrund),
   starker Regen und Schneefall.
-- **Nacht:** Scheinwerferkegel und Spiegelungen auf nasser Fahrbahn stören
-  die Erkennung deutlich. Ohne Straßenbeleuchtung bzw. IR-Kamera sind die
-  Nachtwerte nur eingeschränkt brauchbar.
+- **Nacht:** Der Nachtmodus zählt Fahrzeuge an ihren Lichtern
+  ([Nachtmodus](justage.md#nachtmodus)). Auf zwei Testaufnahmen einer
+  USB-Webcam (2 und 5 Minuten, Stadtstraße) zählte er 6 Fahrzeuge bei 6
+  tatsächlichen und 20 bei etwa 19, nach Augenschein geprüft. Ohne
+  Nachtmodus waren es auf denselben Aufnahmen 16 bzw. 39 Zählungen.
+  Fahrzeuge ohne Licht und Fußgänger zählt er nicht, Radfahrer nur mit
+  Lampe. Spiegelungen auf nasser Fahrbahn sind noch nicht getestet. Die
+  Klasse ist nachts `unbekannt`. Das Tempo misst er an den Lichtern statt
+  am Aufstandspunkt; in der Synthetik-Prüfung wich es um bis zu 8 % ab.
 - **Geschwindigkeit:** Bei 10–12 fps und sauberer Kalibrierung ist ein
   Mittelwertfehler von wenigen km/h realistisch, Einzelwerte streuen stärker.
   Für Kennzahlen wie Ø, V85 und Anteil über Limit reicht das gut, als Beweis

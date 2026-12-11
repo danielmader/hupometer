@@ -9,7 +9,7 @@ from hupometer.video.pipeline import VideoPipeline
 from hupometer.video.source import OpenCVSource
 from hupometer.video.tracker import CentroidTracker
 
-from .synth import IMAGE_POINTS, WORLD_POINTS, Car, make_video
+from .synth import IMAGE_POINTS, WORLD_POINTS, Car, make_night_video, make_video
 
 OVERRIDES = {
     "video": {
@@ -33,6 +33,29 @@ def test_tracker_follows_two_objects():
         tr.update(dets, i / 10, [True, True])
     assert len(tr.tracks) == 2
     assert all(len(t.observations) == 10 for t in tr.tracks.values())
+
+
+def light_group_entering(tr: CentroidTracker) -> None:
+    """Ein Scheinwerfer fährt nach rechts; ab Bild 5 ist auch das Rücklicht
+    im Bild, die Gruppe wird links 60 px breiter und ihr Schwerpunkt
+    springt um 30 px zurück."""
+    for i in range(10):
+        x = 100 + 5 * i
+        det = Detection(x, 50, 6, 4, 24) if i < 5 else Detection(x - 60, 50, 66, 4, 48)
+        tr.update([det], i / 10, [True])
+
+
+def test_tracker_keeps_light_group_when_rear_light_joins():
+    tr = CentroidTracker(load_config().video.tracker)
+    tr.match_overlap = True
+    light_group_entering(tr)
+    assert [len(t.observations) for t in tr.tracks.values()] == [10]
+
+
+def test_tracker_matches_by_distance_only_by_default():
+    tr = CentroidTracker(load_config().video.tracker)
+    light_group_entering(tr)
+    assert len(tr.tracks) == 2
 
 
 def run_video(path, overrides=OVERRIDES):
@@ -94,3 +117,18 @@ def test_encounter_and_handover_at_border(tmp_path):
     assert [e.direction for e in vehicles] == ["nach_rechts", "nach_links", "nach_rechts"]
     for ev, car in zip(vehicles, cars):
         assert ev.speed_kmh == pytest.approx(car.speed_kmh, rel=0.08)
+
+
+def test_night_counts_cars_by_their_lights_not_by_the_cone(tmp_path):
+    """Nachts zählt jedes Fahrzeug genau einmal, obwohl ihm ein Lichtkegel
+    vorausläuft; die Größe ist nachts nicht messbar."""
+    cars = [
+        Car(start_frame=40, speed_kmh=40, length_m=4.5, direction=+1, lane_y_m=0.5),
+        Car(start_frame=150, speed_kmh=30, length_m=4.2, direction=-1, lane_y_m=2.5),
+    ]
+    path = make_night_video(tmp_path / "nacht.avi", cars, n_frames=300)
+    ov = {"video": {**OVERRIDES["video"], "max_fps": 12.0, "detector": {"warmup_frames": 20, "history": 200}}}
+    vehicles, _ = run_video(path, ov)
+    vehicles.sort(key=lambda e: e.wall_time)
+    assert [e.direction for e in vehicles] == ["nach_rechts", "nach_links"], vehicles
+    assert {e.vehicle_class for e in vehicles} == {"unbekannt"}

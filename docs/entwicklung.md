@@ -66,6 +66,7 @@ hupometer/
 │   │   ├── detector.py         Vorverarbeitung, MOG2, Konturen, Randprüfung
 │   │   ├── tracker.py          Zuordnung mit Bewegungsvorhersage
 │   │   ├── geometry.py         Linienkreuzung, Homographie
+│   │   ├── night.py            Nachtmodus: Lichter, Umschalten, Doppelzählungen
 │   │   ├── counter.py          Zählen, Tempo, Größe, Klasse
 │   │   ├── pipeline.py         Ablauf, Bildratenbegrenzung, Wiederverbindung
 │   │   └── overlay.py          Einblendungen der Vorschau

@@ -104,6 +104,8 @@ def draw_overlay(image: np.ndarray, detections: list[Detection], pipeline) -> np
 
     # Kopfzeile
     info = f"{pipeline.fps:4.1f} fps"
+    if counter is not None and counter.night_mode:
+        info += "  Nacht"
     if pipeline.detector.warming_up:
         info += "  lerne Hintergrund ..."
     if counter is not None:

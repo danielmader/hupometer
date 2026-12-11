@@ -166,6 +166,42 @@ classes = [
 ]
 
 
+[video.night]
+# Nachtmodus: Im Dunkeln zerfällt ein Fahrzeug im Hintergrundmodell in viele
+# Flecken (Scheinwerfer, Rücklichter, Spiegelungen), und der Lichtkegel auf
+# der Straße läuft ihm voraus. Im Nachtmodus zählen daher nur helle UND
+# bewegte Lichtpunkte; die Lichter eines Fahrzeugs werden zusammengefasst.
+# Lichtkegel sind nicht hell genug und fallen weg.
+# "auto" = nach Helligkeit umschalten, "on" = immer, "off" = nie.
+mode = "auto"
+# Umschalten nach mittlerer Helligkeit im Auswertebereich (0–255). Der Abstand
+# zwischen beiden Werten verhindert Hin-und-her-Schalten in der Dämmerung.
+enter_below = 50.0
+leave_above = 70.0
+# Zeitraum (Sekunden), über den die Helligkeit gemittelt wird. Ein
+# vorbeifahrender Scheinwerfer schaltet dadurch nicht um.
+brightness_window_s = 10.0
+# Lichtpunkt: hellster Farbkanal mindestens so hell (0–255; rote Rücklichter
+# zählen über den Rotkanal) …
+light_threshold = 200
+# … und mindestens so groß (Pixel, Verarbeitungsauflösung).
+min_light_area_px = 3
+# Lichter mit höchstens diesem Abstand gehören zu einem Fahrzeug (Pixel,
+# Lücke zwischen den Lichtern). Waagrecht etwa eine Wagenlänge, senkrecht
+# weniger als der Abstand zweier Fahrspuren im Bild.
+group_gap_x_px = 70.0
+group_gap_y_px = 20.0
+# Bei langen Fahrzeugen liegen Scheinwerfer und Rücklicht weiter auseinander
+# als group_gap_x_px und bekommen je eine Spur. Überqueren zwei Lichter die
+# Zähllinie in derselben Richtung und Höhe (group_gap_y_px) so kurz
+# nacheinander, dass das Fahrzeug dazwischen höchstens diese Strecke (Pixel)
+# gefahren ist, zählen sie einmal. Etwa eine Wagenlänge an der Zähllinie;
+# zu groß, und dicht folgende Fahrzeuge zählen nur einmal.
+vehicle_length_px = 100.0
+# Klasse für nachts gezählte Fahrzeuge: Die Größe ist nachts nicht messbar.
+vehicle_class = "unbekannt"
+
+
 # -----------------------------------------------------------------------------
 #  AUDIO
 # -----------------------------------------------------------------------------

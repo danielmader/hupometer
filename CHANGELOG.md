@@ -10,6 +10,10 @@ Alle wichtigen Änderungen an diesem Projekt. Format nach
 
 - Abhängigkeitsgruppe `notebook` (ipykernel, matplotlib), um das Paket in
   Jupyter-Notebooks zu erkunden.
+- Nachtmodus (`[video.night]`): Im Dunkeln zählt hupometer Fahrzeuge an
+  ihren Scheinwerfern und Rücklichtern statt an Bewegungsflecken. Lichtkegel
+  und zerfallene Fahrzeuge zählen nicht mehr mehrfach. Umschalten nach der
+  Helligkeit im Auswertebereich; nachts gilt die Klasse `unbekannt`.
 
 ## [0.1.0] - 2026-12-11
 

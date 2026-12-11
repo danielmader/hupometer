@@ -176,6 +176,36 @@ Die Vorschau zeigt an jeder Spur die gemessene Größe, so findest du passende
 Grenzen. Ohne Kalibrierung nutzt du `mode = "area_px"` und legst die Grenzen
 in Pixeln fest. Das ist grob und hängt von der Entfernung zur Kamera ab.
 
+### Nachtmodus
+
+Im Dunkeln zerfällt ein Fahrzeug in der Bewegungsmaske in viele Flecken, und
+sein Lichtkegel läuft ihm auf der Straße voraus. Beides würde mehrfach
+gezählt. Im Nachtmodus zählen deshalb nur Lichtpunkte, die hell **und**
+bewegt sind: Scheinwerfer und Rücklichter. Lichtkegel sind zu dunkel,
+Laternen und beleuchtete Schaufenster bewegen sich nicht. Die Lichter eines
+Fahrzeugs werden zu einem Objekt zusammengefasst. Die Größe ist nachts nicht
+messbar, deshalb bekommen alle Fahrzeuge die Klasse `unbekannt`.
+
+Der Modus schaltet nach der mittleren Helligkeit im Auswertebereich um. Das
+Log meldet `Nachtmodus an` bzw. `Nachtmodus aus` mit dem Helligkeitswert, die
+Vorschau zeigt `Nacht` in der Kopfzeile. Nachts umrahmen die Boxen der
+Vorschau die Lichtgruppen.
+
+| Beobachtung | Maßnahme |
+|---|---|
+| Schaltet in der Dämmerung zu früh oder zu spät | `enter_below` und `leave_above` anpassen; Werte aus dem Log ablesen |
+| Fahrzeuge ohne Box, obwohl die Lichter an sind | `light_threshold` senken (200 → 180) |
+| Reflexionen auf der Straße bekommen Boxen | `light_threshold` erhöhen, `min_light_area_px` erhöhen |
+| Scheinwerfer und Rücklicht eines Autos haben getrennte Boxen | normal bei langen Fahrzeugen; gezählt wird trotzdem einmal (`vehicle_length_px`) |
+| Zwei dicht folgende Autos zählen einmal | `group_gap_x_px` bzw. `vehicle_length_px` senken |
+| Lichter zweier Fahrspuren verschmelzen | `group_gap_y_px` senken |
+
+Alle Pixelwerte gelten für die Verarbeitungsauflösung (320 px Breite). Die
+Standardwerte stammen aus Aufnahmen einer Webcam, die von einem Fenster
+schräg auf eine Stadtstraße blickt. An anderen Standorten ändern sie sich
+mit der Größe der Fahrzeuge im Bild. Mit `mode = "on"` bzw. `"off"`
+erzwingst du den Modus, etwa zum Testen.
+
 ## Mikrofon-Justage
 
 ### Gerät finden

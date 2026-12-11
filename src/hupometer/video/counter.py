@@ -12,6 +12,7 @@ from ..config import VideoConfig
 from ..events import VehicleEvent
 from .detector import Detection
 from .geometry import CountingLine, GroundPlane, to_pixels
+from .night import CrossingMerger
 from .tracker import CentroidTracker, Observation, Track
 
 log = logging.getLogger(__name__)
@@ -42,6 +43,19 @@ class VehicleCounter:
                 cfg.speed.road_axis,
             )
         self.totals = {name: 0 for name in cfg.counting.direction_names}
+        self.merger = CrossingMerger(cfg.night)
+        self._night_mode = False
+
+    @property
+    def night_mode(self) -> bool:
+        """Nachts: Spuren sind Lichtgruppen, die Größe ist nicht messbar
+        (feste Klasse), und ein Fahrzeug kann mehrere Spuren haben."""
+        return self._night_mode
+
+    @night_mode.setter
+    def night_mode(self, on: bool) -> None:
+        self._night_mode = on
+        self.tracker.match_overlap = on
 
     # ------------------------------------------------------------------ Ablauf
 
@@ -72,6 +86,9 @@ class VehicleCounter:
             if len(tr.observations) < self.cfg.tracker.min_track_frames:
                 log.debug("Spur %d verworfen: nur %d Beobachtungen", tr.id, len(tr.observations))
                 continue
+            if self.night_mode and self._same_vehicle_counted(tr):
+                log.debug("Spur %d: Licht eines schon gezählten Fahrzeugs", tr.id)
+                continue
             speed = self.estimate_speed(tr.observations)
             size = self.estimate_size(tr.observations)
             vclass = self.classify(size)
@@ -96,6 +113,15 @@ class VehicleCounter:
                 size,
             )
         return events
+
+    def _same_vehicle_counted(self, tr: Track) -> bool:
+        t_cross, direction = tr.crossed_t, tr.crossed_direction
+        assert t_cross is not None and direction is not None
+        obs = tr.observations
+        at_line = min(obs, key=lambda o: abs(o.t - t_cross))
+        dt = obs[-1].t - obs[0].t
+        vx = (obs[-1].det.centroid[0] - obs[0].det.centroid[0]) / dt if dt > 0 else 0.0
+        return self.merger.is_duplicate(t_cross, direction, float(at_line.det.centroid[1]), float(vx))
 
     # -------------------------------------------------------------- Messungen
 
@@ -135,6 +161,8 @@ class VehicleCounter:
         return float(np.median([o.det.area for o in use]))
 
     def classify(self, size: float) -> str:
+        if self.night_mode:
+            return self.cfg.night.vehicle_class
         for cls in self.cfg.classify.classes:
             if cls.max is None or size <= cls.max:
                 return cls.name
