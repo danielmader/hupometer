@@ -65,7 +65,7 @@ meist scheitert. Die Debian-Pakete sind fertig übersetzt und optimiert.
 ```bash
 sudo mkdir -p /opt/hupometer
 sudo chown "$USER": /opt/hupometer
-git clone https://github.com/<benutzer>/hupometer.git /opt/hupometer
+git clone https://github.com/danielmader/hupometer.git /opt/hupometer
 cd /opt/hupometer
 ```
 

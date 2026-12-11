@@ -63,7 +63,7 @@ Auf dem Raspberry Pi (Raspberry Pi OS Lite, 32 Bit):
 
 ```bash
 sudo apt install -y python3-numpy python3-opencv alsa-utils v4l-utils git
-git clone https://github.com/<benutzer>/hupometer.git /opt/hupometer
+git clone https://github.com/danielmader/hupometer.git /opt/hupometer
 cd /opt/hupometer
 python3 -m venv --system-site-packages .venv
 .venv/bin/pip install --no-deps -e .

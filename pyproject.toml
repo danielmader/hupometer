@@ -5,7 +5,7 @@ description = "Verkehrs- und Hupzähler für den Raspberry Pi – speichert auss
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
-authors = [{ name = "Daniel" }]
+authors = [{ name = "Daniel Mader" }]
 # numpy und OpenCV kommen auf dem Raspberry Pi (32 Bit / armv7l) aus den
 # Debian-Paketen (python3-numpy, python3-opencv), weil PyPI dafür keine
 # fertigen Wheels anbietet. Siehe docs/installation.md.
@@ -14,6 +14,9 @@ dependencies = ["numpy>=1.24"]
 [project.optional-dependencies]
 # Nur auf Entwicklungsrechnern (x86_64 / aarch64) nötig:
 opencv = ["opencv-python-headless>=4.6"]
+
+[project.urls]
+Repository = "https://github.com/danielmader/hupometer"
 
 [project.scripts]
 hupometer = "hupometer.cli:main"
