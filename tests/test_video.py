@@ -132,3 +132,22 @@ def test_night_counts_cars_by_their_lights_not_by_the_cone(tmp_path):
     vehicles.sort(key=lambda e: e.wall_time)
     assert [e.direction for e in vehicles] == ["nach_rechts", "nach_links"], vehicles
     assert {e.vehicle_class for e in vehicles} == {"unbekannt"}
+
+
+@pytest.mark.parametrize(
+    ("source", "v4l2"),
+    [
+        ("0", True),
+        ("/dev/video0", True),
+        ("/dev/v4l/by-id/usb-DICOTA_Webcam-video-index0", True),
+        ("/dev/v4l/by-path/platform-3f980000.usb-usb-0:1.3:1.0-video-index0", True),
+        ("rtsp://kamera/stream", False),
+    ],
+)
+def test_cameras_open_with_v4l2_also_by_their_stable_name(source, v4l2):
+    """Nur mit V4L2 wirken Format, Auflösung und Puffergröße sicher; die
+    Wahl soll nicht vom OpenCV-Build abhängen."""
+    from hupometer.video.source import uses_v4l2
+
+    assert uses_v4l2(int(source) if source.isdigit() else source) is v4l2
+

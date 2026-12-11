@@ -20,6 +20,11 @@ Alle wichtigen Änderungen an diesem Projekt. Format nach
   Tempo-Maßstab und Klassengrenzen vor. Die Bilder bleiben dabei nur im
   Arbeitsspeicher und werden danach gelöscht.
 
+### Geändert
+
+- Kameras unter `/dev/v4l/by-id/…` und anderen Pfaden unter `/dev/` öffnet
+  hupometer jetzt ausdrücklich mit V4L2, wie schon `/dev/videoN`.
+
 ## [0.1.0] - 2026-12-11
 
 ### Hinzugefügt

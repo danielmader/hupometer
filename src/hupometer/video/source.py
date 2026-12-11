@@ -58,6 +58,12 @@ class VideoSource(abc.ABC):
         self.close()
 
 
+def uses_v4l2(source: int | str) -> bool:
+    """Kamera unter Linux: Nummer oder Gerätepfad, auch ``/dev/v4l/by-id/…``.
+    Ausdrücklich V4L2, damit die Wahl nicht vom OpenCV-Build abhängt."""
+    return isinstance(source, int) or str(source).startswith("/dev/")
+
+
 class OpenCVSource(VideoSource):
     def __init__(self, cfg: VideoConfig):
         self.cfg = cfg
@@ -84,7 +90,7 @@ class OpenCVSource(VideoSource):
 
         if self.is_file:
             cap = cv2.VideoCapture(self._source)
-        elif isinstance(self._source, int) or str(self._source).startswith("/dev/video"):
+        elif uses_v4l2(self._source):
             cap = cv2.VideoCapture(self._source, cv2.CAP_V4L2)
         else:
             cap = cv2.VideoCapture(self._source)

@@ -27,6 +27,10 @@ capture_height = 480
 capture_fps = 15
 ```
 
+Statt `/dev/video0` geht auch der Pfad unter `/dev/v4l/by-id/`
+(`ls /dev/v4l/by-id/`, die Datei mit `index0`). Er enthält den Namen der
+Kamera, die Nummer von `/dev/videoN` dagegen nicht.
+
 Für das Pi-Kameramodul: `backend = "picamera2"` (source wird ignoriert).
 
 Kameraeinstellungen gegen Flackern und Belichtungspumpen (Namen je
