@@ -6,6 +6,11 @@ Alle wichtigen Änderungen an diesem Projekt. Format nach
 
 ## [Unreleased]
 
+### Hinzugefügt
+
+- Abhängigkeitsgruppe `notebook` (ipykernel, matplotlib), um das Paket in
+  Jupyter-Notebooks zu erkunden.
+
 ## [0.1.0] - 2026-12-11
 
 ### Hinzugefügt

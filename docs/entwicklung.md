@@ -11,6 +11,12 @@ uv run pytest                 # Testsuite (synthetische Videos und Hupsignale)
 uv run hupometer -c config/standort.example.toml show-config
 ```
 
+Für Jupyter-Notebooks zusätzlich Kernel und matplotlib installieren:
+
+```bash
+uv sync --extra opencv --group notebook
+```
+
 ## Offline-Abstimmung mit Aufnahmen
 
 Für die Parameterabstimmung am PC kannst du einmalig eine kurze
