@@ -7,6 +7,7 @@ import json
 import logging
 import os
 import sys
+import threading
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Optional
@@ -67,6 +68,17 @@ def build_parser() -> argparse.ArgumentParser:
     m.add_argument("--wav", help="16-Bit-WAV statt Mikrofon")
     m.add_argument("--device", help="ALSA-Gerät überschreiben, z. B. plughw:1,0")
 
+    ca = sub.add_parser("calibrate", help="Kalibrierung: Fahrzeuge eingeben, Einstellungen vorschlagen")
+    ca.add_argument("--minutes", type=float, default=15.0, help="Dauer der Eingabe (Standard: 15, höchstens 30)")
+    ca.add_argument("--host", default="0.0.0.0", help="Adresse (Standard: alle Schnittstellen)")
+    ca.add_argument("--port", type=int, default=8080)
+    ca.add_argument("--video-file", help="Videodatei statt Kamera (läuft in Echtzeit)")
+    ca.add_argument("--out", default=".", help="Ordner für Bericht, Vorschlag und Rohdaten (Standard: hier)")
+    ca.add_argument("--data", help="gespeicherte Rohdaten (…-daten.json.gz) erneut auswerten, ohne Kamera")
+    ca.add_argument(
+        "--quick", action="store_true", help="Bilder nicht mit anderem Hintergrundmodell erneut auswerten (schneller)"
+    )
+
     sub.add_parser("check", help="Konfiguration, Kamera, Mikrofon und Datenbank prüfen")
 
     rp = sub.add_parser("report", help="Statistik auswerten (Terminal/CSV)")
@@ -104,6 +116,51 @@ def cmd_preview(args: argparse.Namespace, path: Optional[Path]) -> int:
         return load_config(path)
 
     Preview(load, path, args.host, args.port, video_file=args.video_file, reload=not args.no_reload).run()
+    return 0
+
+
+def cmd_calibrate(args: argparse.Namespace, cfg: Config) -> int:
+    from dataclasses import replace
+    from datetime import datetime
+
+    from .calibrate.session import CalibrationSession, analyse, load_data
+
+    out = Path(args.out)
+    if args.data:
+        saved, labels, data = load_data(Path(args.data))
+        seconds = data.frames[-1].t - data.frames[0].t if data.frames else 0.0
+        result = analyse(load_config(overrides=saved), [data], labels, out, datetime.now(), seconds)
+    else:
+        from .calibrate.web import CalibrationWeb
+        from .video.source import OpenCVSource
+
+        try:
+            session = CalibrationSession(cfg, args.minutes, out, replay=not args.quick)
+        except ValueError as exc:
+            print(f"Fehler: --minutes: {exc}", file=sys.stderr)
+            return 2
+        source = OpenCVSource(replace(cfg.video, source=args.video_file, backend="opencv")) if args.video_file else None
+        pipe = session.pipeline(source, pace_files=bool(args.video_file))
+        web = CalibrationWeb(session, args.host, args.port)
+        web.start()
+        shown_host = args.host if args.host not in ("0.0.0.0", "") else "<IP-des-Pi>"
+        log.info(
+            "Kalibrierung: http://%s:%d/ öffnen. Vorzeitig beenden mit 'Fertig' oder Strg+C.", shown_host, web.port
+        )
+        try:
+            session.capture(pipe)
+        except KeyboardInterrupt:
+            pass  # capture() hat die Pipeline schon angehalten; ausgewertet wird trotzdem
+        log.info("Eingabe beendet, werte aus …")
+        result = session.analyse()
+    print(result.text)
+    print("\nGespeichert:", *result.files, sep="\n  ")
+    if not args.data:
+        log.info("Der Bericht steht auch im Browser. Beenden mit Strg+C.")
+        try:
+            threading.Event().wait()
+        except KeyboardInterrupt:
+            pass
     return 0
 
 
@@ -174,7 +231,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         print(f"Konfigurationsfehler: {exc}", file=sys.stderr)
         return 2
     setup_logging("DEBUG" if args.verbose else cfg.logging.level)
-    if path is None and args.command in ("run", "check", "preview"):
+    if path is None and args.command in ("run", "check", "preview", "calibrate"):
         log.warning("Keine Standortdatei gefunden – es gelten nur die Standardwerte.")
 
     try:
@@ -184,6 +241,8 @@ def main(argv: Optional[list[str]] = None) -> int:
             return cmd_preview(args, path)
         if args.command == "mic-test":
             return cmd_mic_test(args, path)
+        if args.command == "calibrate":
+            return cmd_calibrate(args, cfg)
         if args.command == "check":
             from .tools.check import run_check
 

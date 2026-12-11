@@ -57,6 +57,15 @@ class VehicleCounter:
         self._night_mode = on
         self.tracker.match_overlap = on
 
+    def set_night_mode(self, on: bool) -> list[VehicleEvent]:
+        """Wechselt den Modus. Laufende Spuren werden vorher abgeschlossen,
+        damit keine Spur beide Erkennungsarten mischt."""
+        if on == self._night_mode:
+            return []
+        events = self.finish()
+        self.night_mode = on
+        return events
+
     # ------------------------------------------------------------------ Ablauf
 
     def process(self, detections: list[Detection], complete: list[bool], t: float) -> list[VehicleEvent]:

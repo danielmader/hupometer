@@ -25,6 +25,7 @@ Mikrofon ─► FFT je 128 ms ─► Grundton + Harmonische ─► Ereignislogik
 | Geschwindigkeit | Homographie Bild → Fahrbahn aus 4 vermessenen Punkten, Ausgleichsgerade über die ganze Spur | statistisch brauchbar, kein Messgerät |
 | Größenklasse | Länge entlang der Fahrbahn (m) oder Fläche (px) | Zweirad / Pkw / Transporter / Lkw – grob |
 | Nachtmodus | Scheinwerfer und Rücklichter statt Bewegungsflecken, Umschalten nach Helligkeit | nachts ohne Größenklasse |
+| Kalibrierung | Ein Mensch gibt 10–15 Minuten lang Fahrzeuge ein; hupometer vergleicht und schlägt Einstellungen, Tempo-Maßstab und Klassengrenzen vor | `hupometer calibrate` im Browser |
 | Hupen zählen | Spektralanalyse: harmonischer Grundton 200–800 Hz, Pegel über Grundgeräusch, Dauer | Sirenen/Alarmanlagen (lange Töne) werden getrennt erfasst |
 | Abdeckung | Sekunden tatsächlich ausgewerteter Video-/Audiozeit je Intervall | zeigt Ausfälle und Lücken |
 
@@ -49,6 +50,13 @@ entstehen oder dauerhaft gespeichert werden:
   Daten über das Netzwerk senden.
 - Bilder sieht man nur bei der Einrichtung in der Kamera-Vorschau
   (`hupometer preview`). Auch dort wird nichts gespeichert.
+- Ausnahme Kalibrierung (`hupometer calibrate`): Während der Aufnahme
+  (höchstens 30 Minuten) und der Auswertung danach hält hupometer die
+  verkleinerten Bilder im Arbeitsspeicher, um sie mit anderen Einstellungen
+  erneut auszuwerten. Sie werden nie auf einen Datenträger geschrieben und
+  danach gelöscht. Die gespeicherten Rohdaten der Kalibrierung enthalten je
+  Bild die Rahmen der erkannten Objekte, also auch die Wege von Personen
+  durch das Bild ([Kalibrierung](docs/kalibrierung.md#datenschutz)).
 
 **Hinweis (keine Rechtsberatung):** Auch flüchtige Auswertung von Kamerabild
 und Ton im öffentlichen Raum kann unter die DSGVO fallen. Beim Ton ist
@@ -80,6 +88,7 @@ Die vollständige Einrichtung mit Benutzer, Standortdatei und Dienst steht in
 |---|---|
 | [Installation und Einrichtung](docs/installation.md) | Hardware, Montage, Installation auf dem Pi, Konfiguration |
 | [Kamera- und Mikrofon-Justage](docs/justage.md) | Vorschau, Auswertebereich, Zähllinie, Tempo-Kalibrierung, Hupenerkennung |
+| [Kalibrierung mit Eingaben](docs/kalibrierung.md) | Fahrzeuge eingeben, Genauigkeit messen, Einstellungen vorschlagen lassen |
 | [Betrieb und Auswertung](docs/betrieb.md) | systemd-Dienst, SD-Karte, Uhrzeit, Berichte, Fehlersuche |
 | [Genauigkeit, Grenzen und Leistung](docs/grenzen.md) | Wie genau die Zahlen sind, Bildrate auf dem Pi 2 |
 | [Entwicklung](docs/entwicklung.md) | Arbeiten am PC, Tests, Offline-Abstimmung, Projektstruktur |

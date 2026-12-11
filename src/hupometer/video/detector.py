@@ -68,6 +68,22 @@ class Preprocessor:
         return image
 
 
+def blobs(mask: np.ndarray, min_area: float, max_area: float = 0.0) -> list[Detection]:
+    """Zusammenhängende Flächen der Bewegungsmaske mit min_area <= Fläche
+    (<= max_area, wenn max_area > 0)."""
+    import cv2
+
+    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    detections: list[Detection] = []
+    for cnt in contours:
+        area = cv2.contourArea(cnt)
+        if area < min_area or (max_area and area > max_area):
+            continue
+        x, y, w, h = cv2.boundingRect(cnt)
+        detections.append(Detection(x, y, w, h, float(area)))
+    return detections
+
+
 class MotionDetector:
     """Findet bewegte Objekte per MOG2-Hintergrundmodell."""
 
@@ -124,17 +140,7 @@ class MotionDetector:
         self.last_mask = fg
         if self.warming_up:
             return []
-        contours, _ = cv2.findContours(fg, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        detections: list[Detection] = []
-        for cnt in contours:
-            area = cv2.contourArea(cnt)
-            if area < c.min_area_px:
-                continue
-            if c.max_area_px and area > c.max_area_px:
-                continue
-            x, y, w, h = cv2.boundingRect(cnt)
-            detections.append(Detection(x, y, w, h, float(area)))
-        return detections
+        return blobs(fg, c.min_area_px, c.max_area_px)
 
     def fully_visible(self, det: Detection, width: int, height: int, margin: int = 3) -> bool:
         """True, wenn das Objekt weder am Bildrand noch am Rand des

@@ -10,7 +10,7 @@ Stand: 2026-12-11
 - README aufgeteilt: Überblick im README, Anleitungen in `docs/`.
 - Lizenz (MIT), CHANGELOG, CI (ruff, pytest mit aktuellen Versionen und mit
   den Bookworm-Versionen), `uv.lock`.
-- 49 Tests laufen am PC grün, mit Python 3.13 und mit Python 3.11,
+- 85 Tests laufen am PC grün, mit Python 3.13 und mit Python 3.11,
   numpy 1.24.0, OpenCV 4.6.0.
 - Auf GitHub als privates Repo `danielmader/hupometer`, Arbeit direkt auf
   `main` (Daniel, 2026-12-11: vorerst kein `testing`).
@@ -20,9 +20,29 @@ Stand: 2026-12-11
   (`TrafficCounting/aufnahmen/nacht-2026-12-11-1928.mkv` und `-1948.mkv`,
   Daniel behält sie bis auf Weiteres für Tests): 6 von 6 bzw. 20 Zählungen
   bei etwa 19 Verkehrsteilnehmern; ohne Nachtmodus 16 bzw. 39.
+- Kalibrierung `hupometer calibrate` (`src/hupometer/calibrate/`,
+  `docs/kalibrierung.md`): Eingabe im Browser, Vergleich, Suche der
+  Einstellungen, Tempo-Maßstab aus Autolängen, Klassengrenzen. Geprüft an
+  synthetischen Szenen (Tests) und an den Nachtaufnahmen mit Eingaben aus
+  einem Skript: 19:28 mit den 6 geprüften Fahrzeugen 100 %; 20:28 (15 min)
+  ergab einen Maßstab von 17,9 px/m, passend zur Handschätzung von etwa
+  16 px/m. Ein Review mit frischem Kontext fand 12 Punkte (u. a. Absturz
+  bei schräger Straße, Datenverlust bei Fehlern in der Auswertung, Bilder
+  nach Strg+C); alle behoben, je mit Test. Ein zweites Review der
+  Korrekturen fand 5 weitere kleine Punkte; ebenfalls behoben.
+- 15-Minuten-Auswertung als Video: `TrafficCounting/aufnahmen/auswertung-2026-12-11-2028.mp4`
+  (Werkzeug außerhalb des Repos; 53 Zählungen, Stichprobe stimmig).
 
 ## Offen
 
+- `hupometer calibrate` ist nie mit Kamera und einem Menschen an den Knöpfen
+  gelaufen (am 2026-12-11 war die DICOTA nicht angesteckt). Getestet sind
+  Weboberfläche und Ablauf über HTTP mit einer Videodatei.
+- Auf dem Pi 2 sind Speicherbedarf (15 min etwa 170 MB Bildpuffer, am PC
+  gemessen; Obergrenze 400 MB) und Dauer der Auswertung nicht gemessen.
+- Bei der Nachtaufnahme von 20:28 zählte hupometer zweimal gleichzeitig ein
+  Auto in beiden Richtungen (bei 83 s und 183 s), obwohl nur eines fuhr.
+  Ursache nicht untersucht.
 - Nie auf einem echten Raspberry Pi 2 mit Kamera und Mikrofon gelaufen. Die
   Bildrate von 10–15 fps ist hochgerechnet, nicht gemessen.
 - Nachtmodus nicht geprüft bei Regen (Spiegelungen auf nasser Fahrbahn) und

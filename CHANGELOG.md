@@ -14,6 +14,11 @@ Alle wichtigen Änderungen an diesem Projekt. Format nach
   ihren Scheinwerfern und Rücklichtern statt an Bewegungsflecken. Lichtkegel
   und zerfallene Fahrzeuge zählen nicht mehr mehrfach. Umschalten nach der
   Helligkeit im Auswertebereich; nachts gilt die Klasse `unbekannt`.
+- Befehl `hupometer calibrate`: Ein Mensch gibt im Browser 10–15 Minuten
+  lang vorbeifahrende Fahrzeuge ein (Richtung und Typ). hupometer misst
+  daran seine Genauigkeit und schlägt Einstellungen, einen groben
+  Tempo-Maßstab und Klassengrenzen vor. Die Bilder bleiben dabei nur im
+  Arbeitsspeicher und werden danach gelöscht.
 
 ## [0.1.0] - 2026-12-11
 

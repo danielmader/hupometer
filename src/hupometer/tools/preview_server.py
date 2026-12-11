@@ -48,10 +48,18 @@ class FrameStore:
         self.cond = threading.Condition()
         self.frames: dict[str, bytes] = {}
         self.seq = 0
+        self.closed = False
 
     def put(self, frames: dict[str, bytes]) -> None:
         with self.cond:
             self.frames = frames
+            self.seq += 1
+            self.cond.notify_all()
+
+    def close(self) -> None:
+        """Bilder verwerfen und offene Streams beenden."""
+        with self.cond:
+            self.frames, self.closed = {}, True
             self.seq += 1
             self.cond.notify_all()
 
@@ -61,7 +69,7 @@ class FrameStore:
             return self.seq, self.frames
 
 
-def _encode(img: np.ndarray, quality: int = 80) -> bytes:
+def encode_jpeg(img: np.ndarray, quality: int = 80) -> bytes:
     import cv2
 
     ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, quality])
@@ -96,23 +104,29 @@ def make_handler(store: FrameStore, info: Callable[[], dict[str, str]]) -> type[
             self.wfile.write(body)
 
         def _stream(self, view: str) -> None:
-            self.send_response(HTTPStatus.OK)
-            self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=vzframe")
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
-            seq = -1
-            try:
-                while True:
-                    seq, frames = store.wait_next(seq)
-                    jpg = frames.get(view)
-                    if not jpg:
-                        continue
-                    self.wfile.write(BOUNDARY + b"\r\nContent-Type: image/jpeg\r\nContent-Length: ")
-                    self.wfile.write(str(len(jpg)).encode() + b"\r\n\r\n" + jpg + b"\r\n")
-            except (BrokenPipeError, ConnectionResetError):
-                pass
+            stream_mjpeg(self, store, view)
 
     return Handler
+
+
+def stream_mjpeg(handler: BaseHTTPRequestHandler, store: FrameStore, view: str) -> None:
+    """Sendet die Bilder einer Ansicht als MJPEG, bis der Browser trennt oder
+    ``store`` geschlossen wird."""
+    handler.send_response(HTTPStatus.OK)
+    handler.send_header("Content-Type", "multipart/x-mixed-replace; boundary=vzframe")
+    handler.send_header("Cache-Control", "no-store")
+    handler.end_headers()
+    seq = -1
+    try:
+        while not store.closed:
+            seq, frames = store.wait_next(seq)
+            jpg = frames.get(view)
+            if not jpg:
+                continue
+            handler.wfile.write(BOUNDARY + b"\r\nContent-Type: image/jpeg\r\nContent-Length: ")
+            handler.wfile.write(str(len(jpg)).encode() + b"\r\n\r\n" + jpg + b"\r\n")
+    except (BrokenPipeError, ConnectionResetError):
+        pass
 
 
 def _info_html(info: dict[str, str]) -> str:
@@ -161,11 +175,11 @@ class Preview:
         import cv2
 
         overlay = draw_overlay(image, detections, pipe)
-        frames = {"overlay": _encode(overlay), "raw": _encode(image)}
+        frames = {"overlay": encode_jpeg(overlay), "raw": encode_jpeg(image)}
         mask = pipe.detector.last_mask
         if mask is not None:
             colored = cv2.cvtColor(mask, cv2.COLOR_GRAY2BGR)
-            frames["mask"] = _encode(cv2.addWeighted(image, 0.4, colored, 0.6, 0))
+            frames["mask"] = encode_jpeg(cv2.addWeighted(image, 0.4, colored, 0.6, 0))
         self.store.put(frames)
 
     @staticmethod

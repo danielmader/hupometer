@@ -70,6 +70,14 @@ hupometer/
 │   │   ├── counter.py          Zählen, Tempo, Größe, Klasse
 │   │   ├── pipeline.py         Ablauf, Bildratenbegrenzung, Wiederverbindung
 │   │   └── overlay.py          Einblendungen der Vorschau
+│   ├── calibrate/
+│   │   ├── labels.py           Eingaben, Zuordnung zu Zählungen, Übereinstimmung
+│   │   ├── replay.py           Rohdaten je Bild mitschreiben, Zählung nachspielen
+│   │   ├── tune.py             Einstellungen suchen
+│   │   ├── scale.py            Tempo-Maßstab aus Autolängen, Klassengrenzen
+│   │   ├── report.py           Bericht, Vorschlag als TOML
+│   │   ├── session.py          Ablauf, Bildpuffer im RAM, Rohdaten-Datei
+│   │   └── web.py              Weboberfläche mit Eingabeknöpfen
 │   ├── audio/
 │   │   ├── source.py           arecord, WAV, Array
 │   │   ├── horn.py             Spektralmerkmale, Grundgeräusch, Ereignislogik

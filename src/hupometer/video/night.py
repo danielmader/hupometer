@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
-from typing import Optional
+from typing import NamedTuple, Optional
 
 import numpy as np
 
@@ -21,6 +21,16 @@ from ..config import NightConfig
 from .detector import Detection
 
 Box = tuple[int, int, int, int]  # x, y, Breite, Höhe
+
+
+class Spot(NamedTuple):
+    """Ein Lichtpunkt: Rahmen und Fläche in Pixeln."""
+
+    x: int
+    y: int
+    w: int
+    h: int
+    area: int
 
 
 def group_lights(boxes: Sequence[Box], gap_x: float, gap_y: float) -> list[Detection]:
@@ -65,18 +75,23 @@ class LightDetector:
     def detect(self, image: np.ndarray, motion_mask: np.ndarray) -> list[Detection]:
         """``image``: BGR in Verarbeitungsauflösung; ``motion_mask``: Vordergrund
         des Hintergrundmodells (bereits auf den Auswertebereich beschränkt)."""
-        import cv2
+        return self.group(spots(image, motion_mask, self.cfg.light_threshold))
 
+    def group(self, found: Sequence[Spot]) -> list[Detection]:
+        """Zu kleine Lichtpunkte verwerfen, die übrigen je Fahrzeug zusammenfassen."""
         c = self.cfg
-        bright = image.max(axis=2) >= c.light_threshold
-        lights = (bright & (motion_mask > 0)).astype(np.uint8)
-        n, _labels, stats, _centroids = cv2.connectedComponentsWithStats(lights)
-        boxes = [
-            (int(stats[i, 0]), int(stats[i, 1]), int(stats[i, 2]), int(stats[i, 3]))
-            for i in range(1, n)
-            if stats[i, cv2.CC_STAT_AREA] >= c.min_light_area_px
-        ]
+        boxes = [(s.x, s.y, s.w, s.h) for s in found if s.area >= c.min_light_area_px]
         return group_lights(boxes, c.group_gap_x_px, c.group_gap_y_px)
+
+
+def spots(image: np.ndarray, motion_mask: np.ndarray, threshold: int) -> list[Spot]:
+    """Lichtpunkte: hellster Farbkanal >= ``threshold`` und bewegt."""
+    import cv2
+
+    bright = image.max(axis=2) >= threshold
+    lights = (bright & (motion_mask > 0)).astype(np.uint8)
+    n, _labels, stats, _centroids = cv2.connectedComponentsWithStats(lights)
+    return [Spot(*(int(v) for v in stats[i, :5])) for i in range(1, n)]
 
 
 #: Obergrenze für das Zeitfenster von ``CrossingMerger``; bei fast stehenden

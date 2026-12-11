@@ -107,6 +107,11 @@ class VideoPipeline:
 
     # ------------------------------------------------------------ Verarbeitung
 
+    @property
+    def last_t(self) -> Optional[float]:
+        """Zeitpunkt des zuletzt verarbeiteten Bildes (Sekunden der Quelle)."""
+        return self._last_t
+
     def wall_clock(self, t: float) -> float:
         assert self._wall_offset is not None
         return self._wall_offset + t
@@ -132,9 +137,7 @@ class VideoPipeline:
             self.frame_hook(image, detections, self)
 
     def _update_night_mode(self, image: np.ndarray, t: float) -> bool:
-        """Tag/Nacht nach der Helligkeit im Auswertebereich. Beim Wechsel
-        werden laufende Spuren abgeschlossen, damit keine Spur beide
-        Erkennungsarten mischt."""
+        """Tag/Nacht nach der Helligkeit im Auswertebereich."""
         import cv2
 
         assert self.counter is not None
@@ -142,10 +145,9 @@ class VideoPipeline:
         brightness = float(np.mean(cv2.mean(image, mask=roi)[:3]))
         night = self.night.update(brightness, t)
         if night != self.counter.night_mode:
-            for ev in self.counter.finish():
-                self.sink(ev)
-            self.counter.night_mode = night
             log.info("Nachtmodus %s (Helligkeit %.0f)", "an" if night else "aus", brightness)
+        for ev in self.counter.set_night_mode(night):
+            self.sink(ev)
         return night
 
     def _account(self, t: float) -> None:

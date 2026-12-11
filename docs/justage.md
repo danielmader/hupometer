@@ -1,5 +1,9 @@
 # Kamera- und Mikrofon-Justage
 
+Hier richtest du Kamera, Auswertebereich und Zähllinie ein. Danach kann
+hupometer die übrigen Einstellungen mit deiner Hilfe selbst abstimmen:
+[Kalibrierung mit Eingaben](kalibrierung.md).
+
 ## Kamera-Justage
 
 ### Kamera und Formate ermitteln (USB-Webcam)
