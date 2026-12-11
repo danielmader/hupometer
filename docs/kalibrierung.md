@@ -97,6 +97,38 @@ und ohne Kamera:
 hupometer calibrate --data kalibrierung-2026-12-11-2135-daten.json.gz --out .
 ```
 
+Dabei schreibt hupometer nur Bericht und Vorschlag; die Rohdaten gibt es
+ja schon.
+
+### Tag und Nacht gemeinsam
+
+Manche Einstellungen gelten nur bei Tag (`min_area_px`, Klassengrenzen),
+manche nur bei Nacht (`[video.night]`). Tracker und Tempo-Maßstab gelten
+für beide. Kalibrierst du einmal bei Tag und einmal bei Nacht, kann die
+zweite Sitzung diese gemeinsamen Werte nur für ihr eigenes Licht
+abstimmen. Deshalb danach beide Rohdaten zusammen auswerten:
+
+```bash
+# Tag um 14 Uhr, Nacht um 21:30 Uhr
+hupometer calibrate --data kalibrierung-2026-12-12-1400-daten.json.gz \
+                    --data kalibrierung-2026-12-12-2130-daten.json.gz --out .
+```
+
+hupometer sucht dann Einstellungen, die alle Eingaben zusammen am besten
+treffen, jede Sitzung mit ihrer eigenen Reaktionszeit. Der Bericht zeigt
+den Vergleich je Sitzung und für alle zusammen.
+
+- Ausgangspunkt und Vergleich „vorher“ sind die Einstellungen der zuletzt
+  angegebenen Datei. Gib die neueste Sitzung zuletzt an: Sie enthält, was
+  du aus früheren Vorschlägen schon übernommen hast. Wurden die Sitzungen
+  mit verschiedenen Werten aufgenommen, zählt der Bericht sie auf.
+- Das Hintergrundmodell (`var_threshold`) stimmt nur die Live-Sitzung ab,
+  weil dafür die Bilder nötig sind.
+- Die Sitzungen müssen dieselbe Bildgröße, denselben Auswertebereich,
+  dieselbe Zähllinie und dieselbe Drehung und Spiegelung haben; sonst
+  bricht hupometer mit einer Meldung ab.
+- Eine Sitzung ohne Eingaben wird nicht abgestimmt.
+
 ## Datenschutz
 
 Während der Kalibrierung hält hupometer die Bilder der Sitzung (320 px

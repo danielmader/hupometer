@@ -10,7 +10,7 @@ Stand: 2026-12-11
 - README aufgeteilt: Überblick im README, Anleitungen in `docs/`.
 - Lizenz (MIT), CHANGELOG, CI (ruff, pytest mit aktuellen Versionen und mit
   den Bookworm-Versionen), `uv.lock`.
-- 91 Tests laufen am PC grün, mit Python 3.13 und mit Python 3.11,
+- 101 Tests laufen am PC grün, mit Python 3.13 und mit Python 3.11,
   numpy 1.24.0, OpenCV 4.6.0.
 - Auf GitHub als privates Repo `danielmader/hupometer`, Arbeit direkt auf
   `main` (Daniel, 2026-12-11: vorerst kein `testing`).
@@ -30,6 +30,11 @@ Stand: 2026-12-11
   bei schräger Straße, Datenverlust bei Fehlern in der Auswertung, Bilder
   nach Strg+C); alle behoben, je mit Test. Ein zweites Review der
   Korrekturen fand 5 weitere kleine Punkte; ebenfalls behoben.
+- `hupometer calibrate --data a --data b` wertet mehrere gespeicherte
+  Sitzungen gemeinsam aus (Tag und Nacht), mit Bericht je Sitzung und
+  gesamt. Tag und Nacht zusammen nur an synthetischen Szenen geprüft; an
+  echten Rohdaten nur Nachtsitzungen (19:28 und 20:28), weil es noch keine
+  Tagaufnahme gibt.
 - Doppelzählung in Gegenrichtung behoben (Nachtaufnahme 20:28, 83 s und
   183 s): Der Mittelpunkt einer Spur sprang zwischen einem Licht und der
   ganzen Lichtgruppe zurück über die Zähllinie. Jetzt zählt die erste

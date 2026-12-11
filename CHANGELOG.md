@@ -18,7 +18,8 @@ Alle wichtigen Änderungen an diesem Projekt. Format nach
   lang vorbeifahrende Fahrzeuge ein (Richtung und Typ). hupometer misst
   daran seine Genauigkeit und schlägt Einstellungen, einen groben
   Tempo-Maßstab und Klassengrenzen vor. Die Bilder bleiben dabei nur im
-  Arbeitsspeicher und werden danach gelöscht.
+  Arbeitsspeicher und werden danach gelöscht. Mit `--data` mehrfach
+  wertet hupometer gespeicherte Sitzungen gemeinsam aus, etwa Tag und Nacht.
 
 ### Geändert
 

@@ -68,6 +68,15 @@ class Matching:
         denom = 2 * hits + len(self.missed) + len(self.extra)
         return 2 * hits / denom if denom else 1.0
 
+    @classmethod
+    def merged(cls, parts: Sequence[Matching]) -> Matching:
+        """Mehrere Zuordnungen zusammen, z. B. einer Tag- und einer Nachtsitzung."""
+        return cls(
+            [p for m in parts for p in m.pairs],
+            [lb for m in parts for lb in m.missed],
+            [c for m in parts for c in m.extra],
+        )
+
 
 def label_for_key(key: str, t: float) -> Optional[Label]:
     if key not in KEYS:

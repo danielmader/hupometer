@@ -29,9 +29,9 @@ from ..video.pipeline import VideoPipeline
 from ..video.source import Frame, VideoSource
 from . import report
 from .labels import Count, Label, label_for_key
-from .replay import Dataset, FrameData, Recorder
+from .replay import AREA_FLOOR, Dataset, FrameData, Recorder
 from .scale import MIN_CARS, MIN_PER_CLASS, Suggestion, suggest_classes, suggest_speed
-from .tune import TuneResult, evaluate, get, tune, with_changes
+from .tune import Recording, TuneResult, coverage_notes, evaluate_all, get, search_space, tune, with_changes
 
 log = logging.getLogger(__name__)
 
@@ -274,18 +274,18 @@ class CalibrationSession:
         rec = Recorder(cfg, self.recorder.levels)
         pipe = VideoPipeline(cfg, lambda _ev: None, threading.Event(), source=BufferSource(self.buffer), frame_hook=rec)
         pipe.run()
-        return Dataset(rec.frames, rec.size, changes, control)
+        return Dataset(rec.frames, rec.size, changes, control, rec.area_floor)
 
     def analyse(self) -> Result:
         with self.lock:
             self.state = "analyse"
             labels = list(self.labels)
         try:
-            datasets = [Dataset(self.recorder.frames, self.recorder.size), *self._replays()]
+            live = Dataset(self.recorder.frames, self.recorder.size, area_floor=self.recorder.area_floor)
+            datasets = [live, *self._replays()]
             self.progress = "Einstellungen suchen …"
-            result = analyse(
-                self.config, datasets, labels, self.out_dir, self.started or datetime.now(), self.elapsed, self.notes
-            )
+            groups = [[Recording(d, labels)] for d in datasets]
+            result = analyse(self.config, groups, self.out_dir, self.started or datetime.now(), self.notes)
         except BaseException as e:
             self.progress = f"Auswertung gescheitert: {e!r}"
             self.state = "error"
@@ -324,57 +324,86 @@ class CalibrationSession:
         return found
 
 
-def analyse(
-    config: Config,
-    datasets: list[Dataset],
-    labels: list[Label],
-    out_dir: Path,
-    started: datetime,
-    seconds: float,
-    notes: Sequence[str] = (),
-) -> Result:
-    """Stimmt ab, schlägt Tempo-Maßstab und Klassen vor, schreibt Bericht,
-    Vorschlag und Rohdaten (``datasets[0]``) nach ``out_dir``. Die Rohdaten
-    zuerst, damit sie auch erhalten bleiben, wenn die Auswertung scheitert."""
-    names = config.video.counting.direction_names
-    frames = datasets[0].frames
+def _describe(rec: Recording) -> list[str]:
+    frames = rec.data.frames
+    seconds = frames[-1].t - frames[0].t if len(frames) > 1 else 0.0
     night_share = sum(f.night for f in frames) / len(frames) if frames else 0.0
     fps = len(frames) / seconds if seconds > 0 else 0.0
+    return [
+        f"{seconds / 60:.1f} min, {len(frames)} Bilder ({fps:.1f} Bilder pro Sekunde), Nachtanteil {night_share:.0%}"
+    ]
+
+
+def analyse(
+    config: Config,
+    groups: list[list[Recording]],
+    out_dir: Path,
+    started: datetime,
+    notes: Sequence[str] = (),
+    save: bool = True,
+) -> Result:
+    """Stimmt ab, schlägt Tempo-Maßstab und Klassen vor, schreibt Bericht und
+    Vorschlag nach ``out_dir``. ``groups[0]``: die Sitzungen (live oder aus
+    Rohdatendateien); weitere Gruppen: dieselben, erneut ausgewertet.
+
+    Mit ``save`` werden auch die Rohdaten der Live-Sitzung gespeichert, und
+    zwar zuerst, damit sie erhalten bleiben, wenn die Auswertung scheitert."""
+    names = config.video.counting.direction_names
+    recordings = groups[0]
     stamp = started.strftime("%Y-%m-%d %H:%M")
     out_dir.mkdir(parents=True, exist_ok=True)
     base = out_dir / f"kalibrierung-{started.strftime('%Y-%m-%d-%H%M')}"
-    files = [base.with_suffix(".txt"), base.with_suffix(".toml"), Path(str(base) + "-daten.json.gz")]
-    save_data(files[2], config, labels, datasets[0])
+    files = [base.with_suffix(".txt"), base.with_suffix(".toml")]
+    if save:
+        files.append(Path(str(base) + "-daten.json.gz"))
+        save_data(files[2], config, recordings[0].labels, recordings[0].data)
 
-    lines = [
-        f"Kalibrierung {stamp}, {seconds / 60:.1f} min, {len(frames)} Bilder ({fps:.1f} Bilder pro Sekunde), "
-        f"Nachtanteil {night_share:.0%}",
-        *notes,
-        "",
-        "Eingaben:",
-        *report.label_summary(labels, names),
-    ]
+    joint = len(recordings) > 1
+    if joint:
+        lines = [f"Kalibrierung {stamp}, gemeinsame Auswertung von {len(recordings)} Sitzungen", *notes]
+        for r in recordings:
+            lines += ["", f"{r.name}: {_describe(r)[0]}", "Eingaben:", *report.label_summary(r.labels, names)]
+    else:
+        lines = [f"Kalibrierung {stamp}, {_describe(recordings[0])[0]}", *notes, "", "Eingaben:"]
+        lines += report.label_summary(recordings[0].labels, names)
     changes: dict[str, tuple[Any, Any]] = {}
-    if labels:
-        tuned = tune(config, datasets, labels)
-        notes, changes = _suggestions(config, tuned, labels)
+    # Ohne Eingaben wäre jede Zählung einer Sitzung ein Fehler
+    keep = [i for i, r in enumerate(recordings) if r.labels]
+    silent = [f"{r.name}: keine Eingaben, nicht abgestimmt." for r in recordings if not r.labels]
+    if joint and silent:
+        lines += ["", *silent]
+    groups = [[g[i] for i in keep] for g in groups]
+    recordings = groups[0]
+    if keep:
+        tuned = tune(config, groups)
+        found, changes = _suggestions(config, tuned)
+        coverage = coverage_notes(config, [r.data for r in recordings])
+        if joint:
+            lags = ", ".join(f"{r.name} {p.lag:.1f} s" for r, p in zip(recordings, tuned.after.parts, strict=True))
+            lines += ["", f"Reaktionszeit (Median): {lags}", *coverage, ""]
+        else:
+            lines += [f"  Reaktionszeit (Median): {tuned.after.parts[0].lag:.1f} s", *coverage, ""]
+        for title, ev in (
+            ("Mit den bisherigen Einstellungen", tuned.before),
+            ("Mit den vorgeschlagenen Einstellungen", tuned.after),
+        ):
+            if joint:
+                for r, part in zip(recordings, ev.parts, strict=True):
+                    lines += [f"{title}, {r.name}:", *report.matching_table(part.matching, names), ""]
+            if len(recordings) > 1:
+                lines += [f"{title}, alle zusammen:", *report.matching_table(ev.matching, names), ""]
+            elif not joint:
+                lines += [f"{title}:", *report.matching_table(ev.matching, names), ""]
         lines += [
-            f"  Reaktionszeit (Median): {tuned.lag:.1f} s",
-            "",
-            "Mit den bisherigen Einstellungen:",
-            *report.matching_table(tuned.before, names),
-            "",
-            "Mit den vorgeschlagenen Einstellungen:",
-            *report.matching_table(tuned.after, names),
-            "",
-            *notes,
+            *found,
             "",
             "Geänderte Einstellungen:" if changes else "Keine Änderung nötig.",
             *(f"  {p}: {report.short(o)} -> {report.short(n)}" for p, (o, n) in changes.items()),
         ]
     else:
         lines += ["", "Keine Eingaben – nichts abzustimmen."]
-    lines += ["", "Die Bilder der Sitzung sind gelöscht."]
+    if save:
+        lines += ["", "Die Bilder der Sitzung sind gelöscht."]
     text = "\n".join(lines)
     toml = report.suggestion_toml(
         changes,
@@ -387,16 +416,15 @@ def analyse(
     return Result(text, toml, files)
 
 
-def _suggestions(
-    config: Config, tuned: TuneResult, labels: list[Label]
-) -> tuple[list[str], dict[str, tuple[Any, Any]]]:
-    """Tempo-Maßstab und Klassen auf Basis der abgestimmten Einstellungen."""
-    size = tuned.dataset.size
+def _suggestions(config: Config, tuned: TuneResult) -> tuple[list[str], dict[str, tuple[Any, Any]]]:
+    """Tempo-Maßstab und Klassen auf Basis der abgestimmten Einstellungen.
+    Alle Sitzungen haben dieselbe Bildgröße (``check_joint``)."""
+    size = tuned.recordings[0].data.size
     notes: list[str] = []
     final = tuned.config
     speed: Optional[Suggestion] = None
     try:
-        speed = suggest_speed(final, tuned.after, size)
+        speed = suggest_speed(final, tuned.after.matching, size)
         if speed is None:
             notes.append(f"Tempo: zu wenige markierte Autos für einen Maßstab (mindestens {MIN_CARS}).")
         else:
@@ -409,7 +437,7 @@ def _suggestions(
         notes.append(f"Tempo: Vorschlag nicht möglich ({e}).")
     classes: Optional[Suggestion] = None
     try:
-        classes = suggest_classes(final, evaluate(final, tuned.dataset, labels).matching, size)
+        classes = suggest_classes(final, evaluate_all(final, tuned.recordings).matching, size)
         if classes is None:
             notes.append(
                 f"Klassen: kein Vorschlag – zu wenige markierte Fahrzeuge je Typ bei Tag (je mindestens "
@@ -466,6 +494,35 @@ def save_data(path: Path, config: Config, labels: list[Label], data: Dataset) ->
         json.dump(doc, fh, separators=(",", ":"))
 
 
+def check_joint(configs: Sequence[Config], datasets: Sequence[Dataset]) -> None:
+    """Mehrere Sitzungen lassen sich nur gemeinsam auswerten, wenn Bild,
+    Auswertebereich und Zähllinie gleich sind; sonst ValueError."""
+    first, size = configs[0].video, datasets[0].size
+    for cfg, data in zip(configs[1:], datasets[1:], strict=True):
+        v = cfg.video
+        if data.size != size:
+            raise ValueError(f"Bildgröße {data.size} statt {size}")
+        for what, a, b in (
+            ("Auswertebereich (video.roi)", v.roi.polygon, first.roi.polygon),
+            ("Zähllinie (video.counting.line)", v.counting.line, first.counting.line),
+            ("Drehung (video.rotate)", v.rotate, first.rotate),
+            ("Spiegelung", (v.flip_horizontal, v.flip_vertical), (first.flip_horizontal, first.flip_vertical)),
+        ):
+            if a != b:
+                raise ValueError(f"{what} unterscheidet sich zwischen den Sitzungen")
+
+
+def differences(configs: Sequence[Config], names: Sequence[str], datasets: Sequence[Dataset]) -> list[str]:
+    """Abgestimmte Einstellungen, mit denen die Sitzungen verschieden
+    aufgenommen wurden, als Zeilen für den Bericht."""
+    rows = []
+    for path, _ in search_space(configs[-1], datasets):
+        values = [get(c, path) for c in configs]
+        if any(v != values[0] for v in values):
+            rows.append(f"  {path}: " + ", ".join(f"{n} {report.short(v)}" for n, v in zip(names, values, strict=True)))
+    return rows
+
+
 def load_data(path: Path) -> tuple[dict[str, Any], list[Label], Dataset]:
     with gzip.open(path, "rt", encoding="utf-8") as fh:
         doc = json.load(fh)
@@ -480,4 +537,5 @@ def load_data(path: Path) -> tuple[dict[str, Any], list[Label], Dataset]:
         for f in doc["frames"]
     ]
     size = (int(doc["size"][0]), int(doc["size"][1])) if doc["size"] else None
-    return doc["config"], labels, Dataset(frames, size)
+    floor = float(doc["config"]["video"]["detector"]["min_area_px"]) * AREA_FLOOR
+    return doc["config"], labels, Dataset(frames, size, area_floor=floor)

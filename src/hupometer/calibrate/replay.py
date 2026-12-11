@@ -43,12 +43,14 @@ class Dataset:
     mit denen sie entstanden sind, falls sie von der Konfiguration abweichen
     (z. B. ein anderes Hintergrundmodell beim erneuten Auswerten der Bilder).
     ``control``: erneute Auswertung mit unveränderten Einstellungen; zeigt,
-    was allein das Wiederholen an den Zählungen ändert."""
+    was allein das Wiederholen an den Zählungen ändert. ``area_floor``:
+    bewegte Flächen sind erst ab dieser Größe mitgeschrieben (Pixel)."""
 
     frames: list[FrameData]
     size: Optional[tuple[int, int]]
     changes: dict[str, Any] = field(default_factory=dict)
     control: bool = False
+    area_floor: float = 0.0
 
     @property
     def light_levels(self) -> list[int]:

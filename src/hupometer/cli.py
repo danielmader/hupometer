@@ -74,7 +74,12 @@ def build_parser() -> argparse.ArgumentParser:
     ca.add_argument("--port", type=int, default=8080)
     ca.add_argument("--video-file", help="Videodatei statt Kamera (läuft in Echtzeit)")
     ca.add_argument("--out", default=".", help="Ordner für Bericht, Vorschlag und Rohdaten (Standard: hier)")
-    ca.add_argument("--data", help="gespeicherte Rohdaten (…-daten.json.gz) erneut auswerten, ohne Kamera")
+    ca.add_argument(
+        "--data",
+        action="append",
+        help="gespeicherte Rohdaten (…-daten.json.gz) erneut auswerten, ohne Kamera; mehrfach angeben, "
+        "um Sitzungen gemeinsam auszuwerten (z. B. Tag und Nacht)",
+    )
     ca.add_argument(
         "--quick", action="store_true", help="Bilder nicht mit anderem Hintergrundmodell erneut auswerten (schneller)"
     )
@@ -123,13 +128,37 @@ def cmd_calibrate(args: argparse.Namespace, cfg: Config) -> int:
     from dataclasses import replace
     from datetime import datetime
 
-    from .calibrate.session import CalibrationSession, analyse, load_data
+    from .calibrate.session import CalibrationSession, analyse, check_joint, differences, load_data
+    from .calibrate.tune import Recording
 
     out = Path(args.out)
     if args.data:
-        saved, labels, data = load_data(Path(args.data))
-        seconds = data.frames[-1].t - data.frames[0].t if data.frames else 0.0
-        result = analyse(load_config(overrides=saved), [data], labels, out, datetime.now(), seconds)
+        paths = [Path(p) for p in args.data]
+        if len({p.resolve() for p in paths}) < len(paths):
+            print("Fehler: --data: eine Datei ist doppelt angegeben", file=sys.stderr)
+            return 2
+        loaded = []
+        for p in paths:
+            try:
+                loaded.append((p, *load_data(p)))
+            except (OSError, EOFError, ValueError, KeyError, TypeError) as exc:
+                print(f"Fehler: --data {p}: nicht lesbar ({exc!r})", file=sys.stderr)
+                return 2
+        try:
+            configs = [load_config(overrides=saved) for _, saved, _, _ in loaded]
+            check_joint(configs, [data for *_, data in loaded])
+        except (ValueError, ConfigError) as exc:
+            print(f"Fehler: --data: {exc}", file=sys.stderr)
+            return 2
+        recordings = [Recording(data, labels, path.name) for path, _, labels, data in loaded]
+        notes = []
+        if len(loaded) > 1:
+            # Ausgangspunkt ist die zuletzt angegebene, am besten die neueste Sitzung
+            notes.append(f"Ausgangspunkt: Einstellungen von {paths[-1].name}.")
+            diff = differences(configs, [p.name for p in paths], [r.data for r in recordings])
+            if diff:
+                notes += ["Die Sitzungen wurden mit verschiedenen Einstellungen aufgenommen:", *diff]
+        result = analyse(configs[-1], [recordings], out, datetime.now(), notes, save=False)
     else:
         from .calibrate.web import CalibrationWeb
         from .video.source import OpenCVSource

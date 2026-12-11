@@ -26,7 +26,19 @@ FACTORS = (0.6, 0.8, 1.0, 1.25, 1.6)
 
 
 @dataclass
+class Recording:
+    """Eine Sitzung: mitgeschriebene Rohdaten und die Eingaben dazu."""
+
+    data: Dataset
+    labels: list[Label]
+    #: Herkunft für den Bericht, z. B. der Name der Rohdatendatei
+    name: str = ""
+
+
+@dataclass
 class Evaluation:
+    """Ergebnis einer Einstellung an einer Sitzung."""
+
     matching: Matching
     lag: float
     counts: list[Count]
@@ -37,13 +49,28 @@ class Evaluation:
 
 
 @dataclass
+class JointEvaluation:
+    """Ergebnis einer Einstellung an mehreren Sitzungen; bewertet wird die
+    Übereinstimmung über alle Eingaben zusammen."""
+
+    parts: list[Evaluation]
+
+    @property
+    def matching(self) -> Matching:
+        return Matching.merged([p.matching for p in self.parts])
+
+    @property
+    def score(self) -> float:
+        return self.matching.score
+
+
+@dataclass
 class TuneResult:
     config: Config
-    before: Matching
-    after: Matching
-    lag: float
-    counts: list[Count]
-    dataset: Dataset
+    before: JointEvaluation
+    after: JointEvaluation
+    #: die Sitzungen, an denen ``after`` gemessen wurde
+    recordings: list[Recording]
     #: geänderte Einstellungen: Pfad -> (vorher, nachher)
     changes: dict[str, tuple[Any, Any]] = field(default_factory=dict)
 
@@ -86,23 +113,32 @@ def evaluate(config: Config, data: Dataset, labels: Sequence[Label]) -> Evaluati
     return Evaluation(match(labels, counts, MATCH_WINDOW_S, lag), lag, counts)
 
 
+def evaluate_all(config: Config, recordings: Sequence[Recording]) -> JointEvaluation:
+    """Jede Sitzung mit ihrer eigenen Reaktionszeit."""
+    return JointEvaluation([evaluate(config, r.data, r.labels) for r in recordings])
+
+
 def _scaled(current: Any, factors: Sequence[float] = FACTORS) -> list[Any]:
     if isinstance(current, int):
         return sorted({max(1, round(current * f)) for f in factors})
     return sorted({round(current * f, 1) for f in factors})
 
 
-def search_space(config: Config, data: Dataset) -> list[tuple[str, list[Any]]]:
+def search_space(config: Config, datasets: Sequence[Dataset]) -> list[tuple[str, list[Any]]]:
     """Einstellungen und Werte, die durchprobiert werden – nur solche, die
     sich auf die mitgeschriebenen Daten auswirken."""
     v = config.video
     space: list[tuple[str, list[Any]]] = []
-    if data.has_day:
-        space.append(("video.detector.min_area_px", _scaled(v.detector.min_area_px, (0.5, 0.75, 1.0, 1.5, 2.0))))
-    if data.has_night:
+    if any(d.has_day for d in datasets):
+        # kleinere Flächen hat mindestens eine Sitzung nicht mitgeschrieben
+        floor = _area_floor(datasets)
+        areas = _scaled(v.detector.min_area_px, (0.5, 0.75, 1.0, 1.5, 2.0))
+        space.append(("video.detector.min_area_px", [a for a in areas if a >= floor] or [v.detector.min_area_px]))
+    night = [d for d in datasets if d.light_levels]
+    if night:
         n = v.night
         space += [
-            ("video.night.light_threshold", data.light_levels),
+            ("video.night.light_threshold", _light_levels(datasets)),
             ("video.night.min_light_area_px", sorted({1, 2, 3, 5, 8} | {n.min_light_area_px})),
             ("video.night.group_gap_x_px", _scaled(n.group_gap_x_px)),
             ("video.night.group_gap_y_px", _scaled(n.group_gap_y_px)),
@@ -118,9 +154,38 @@ def search_space(config: Config, data: Dataset) -> list[tuple[str, list[Any]]]:
     return space
 
 
-def _descend(config: Config, data: Dataset, labels: Sequence[Label]) -> tuple[Config, Evaluation]:
-    best_cfg, best = config, evaluate(config, data, labels)
-    space = search_space(config, data)
+def _area_floor(datasets: Sequence[Dataset]) -> float:
+    return max((d.area_floor for d in datasets if d.has_day), default=0.0)
+
+
+def _light_levels(datasets: Sequence[Dataset]) -> list[int]:
+    """Lichtschwellen, die alle Sitzungen mit Lichtpunkten mitgeschrieben haben."""
+    recorded = [set(d.light_levels) for d in datasets if d.light_levels]
+    return sorted(set.intersection(*recorded)) if recorded else []
+
+
+def coverage_notes(config: Config, datasets: Sequence[Dataset]) -> list[str]:
+    """Hinweise, wenn die Ausgangswerte außerhalb dessen liegen, was die
+    Sitzungen mitgeschrieben haben; dann stimmt der Vergleich „vorher“ nicht."""
+    notes = []
+    floor = _area_floor(datasets)
+    if config.video.detector.min_area_px < floor:
+        notes.append(
+            f"Hinweis: video.detector.min_area_px {config.video.detector.min_area_px:g} liegt unter dem, was eine "
+            f"Sitzung mitgeschrieben hat (ab {floor:g}); kleinere Flächen fehlen im Vergleich."
+        )
+    levels = _light_levels(datasets)
+    if levels and config.video.night.light_threshold not in levels:
+        notes.append(
+            f"Hinweis: video.night.light_threshold {config.video.night.light_threshold} wurde nicht in allen "
+            f"Sitzungen mitgeschrieben (gemeinsam: {', '.join(map(str, levels))}); nachts fehlen Lichter im Vergleich."
+        )
+    return notes
+
+
+def _descend(config: Config, recordings: Sequence[Recording]) -> tuple[Config, JointEvaluation]:
+    best_cfg, best = config, evaluate_all(config, recordings)
+    space = search_space(config, [r.data for r in recordings])
     for _ in range(ROUNDS):
         improved = False
         for path, values in space:
@@ -131,7 +196,7 @@ def _descend(config: Config, data: Dataset, labels: Sequence[Label]) -> tuple[Co
                     candidate = with_changes(best_cfg, {path: value})
                 except ConfigError:
                     continue
-                ev = evaluate(candidate, data, labels)
+                ev = evaluate_all(candidate, recordings)
                 if ev.score > best.score:
                     best_cfg, best, improved = candidate, ev, True
         if not improved:
@@ -139,29 +204,37 @@ def _descend(config: Config, data: Dataset, labels: Sequence[Label]) -> tuple[Co
     return best_cfg, best
 
 
-def tune(config: Config, datasets: Sequence[Dataset], labels: Sequence[Label]) -> TuneResult:
-    """Sucht für jeden Datensatz die beste Einstellung und nimmt die beste
-    insgesamt; bei Gleichstand gewinnt der erste Datensatz (aktuelle
-    Einstellungen des Hintergrundmodells).
+def _changes(group: Sequence[Recording]) -> dict[str, Any]:
+    """Einstellungen, mit denen die Daten einer Gruppe entstanden sind
+    (bei erneut ausgewerteten Bildern für alle Sitzungen der Gruppe gleich)."""
+    return group[0].data.changes
+
+
+def tune(config: Config, groups: Sequence[Sequence[Recording]]) -> TuneResult:
+    """Sucht für jede Gruppe von Sitzungen die beste Einstellung und nimmt die
+    beste insgesamt. Die erste Gruppe sind die Live-Daten (oder die
+    Rohdatendateien); weitere Gruppen sind dieselben Sitzungen, erneut
+    ausgewertet mit anderem Hintergrundmodell. Bei Gleichstand gewinnt die
+    erste Gruppe.
 
     Erneut ausgewertete Bilder sind JPEG-komprimiert und laufen ohne
     Zeitdruck. Eine Variante gewinnt deshalb nur, wenn sie auch die
     Kontrolle (``Dataset.control``) übertrifft."""
-    first = with_changes(config, datasets[0].changes) if datasets[0].changes else config
-    before = evaluate(first, datasets[0], labels)
+    first = with_changes(config, _changes(groups[0])) if _changes(groups[0]) else config
+    before = evaluate_all(first, groups[0])
     results = []
-    for data in datasets:
-        start = with_changes(config, data.changes) if data.changes else config
-        results.append((*_descend(start, data, labels), data))
-    control = max((ev.score for _, ev, data in results if data.control), default=None)
-    winner: tuple[Config, Evaluation, Dataset] | None = None
-    for cfg, ev, data in results:
-        if data.control or (data.changes and control is not None and ev.score <= control):
+    for group in groups:
+        start = with_changes(config, _changes(group)) if _changes(group) else config
+        results.append((*_descend(start, group), group))
+    control = max((ev.score for _, ev, g in results if g[0].data.control), default=None)
+    winner: tuple[Config, JointEvaluation, Sequence[Recording]] | None = None
+    for cfg, ev, group in results:
+        if group[0].data.control or (_changes(group) and control is not None and ev.score <= control):
             continue
         if winner is None or ev.score > winner[1].score:
-            winner = (cfg, ev, data)
+            winner = (cfg, ev, group)
     assert winner is not None
-    cfg, ev, data = winner
-    paths = [p for p, _ in search_space(config, data)] + list(data.changes)
+    cfg, ev, group = winner
+    paths = [p for p, _ in search_space(config, [r.data for r in group])] + list(_changes(group))
     changes = {p: (get(config, p), get(cfg, p)) for p in paths if get(config, p) != get(cfg, p)}
-    return TuneResult(cfg, before.matching, ev.matching, ev.lag, ev.counts, data, changes)
+    return TuneResult(cfg, before, ev, list(group), changes)

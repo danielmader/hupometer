@@ -142,20 +142,20 @@ def test_tuning_finds_settings_that_match_the_human(night_recording):
     """Mit zu großer Mindestfläche für Lichter zählt hupometer nichts; die
     Abstimmung findet einen Wert, mit dem beide Autos gezählt werden."""
     from hupometer.calibrate.replay import Dataset, simulate
-    from hupometer.calibrate.tune import tune, with_changes
+    from hupometer.calibrate.tune import Recording, tune, with_changes
 
     config, rec, live = night_recording
     labels = [Label(t + 0.8, d, "auto") for t, d in live]
     bad = with_changes(config, {"video.night.min_light_area_px": 50})
     assert simulate(rec.frames, bad.video, rec.size) == []
 
-    result = tune(bad, [Dataset(rec.frames, rec.size)], labels)
+    result = tune(bad, [[Recording(Dataset(rec.frames, rec.size), labels)]])
 
     assert result.before.score == 0.0
     assert result.after.score == 1.0
     assert result.config.video.night.min_light_area_px <= 8
     assert result.changes["video.night.min_light_area_px"] == (50, result.config.video.night.min_light_area_px)
-    assert result.lag == pytest.approx(0.8, abs=0.01)
+    assert result.after.parts[0].lag == pytest.approx(0.8, abs=0.01)
 
 
 # ------------------------------------------------- Tempo-Maßstab, Klassen
@@ -454,7 +454,8 @@ def test_report_and_data_are_written_even_if_a_suggestion_fails(tmp_path, monkey
         raise ValueError("Homographie ist entartet")
 
     monkeypatch.setattr(S, "suggest_speed", broken)
-    result = S.analyse(config, [Dataset(rec.frames, rec.size)], labels, tmp_path, datetime(2026, 12, 11, 22, 0), 20.0)
+    recording = S.Recording(Dataset(rec.frames, rec.size), labels)
+    result = S.analyse(config, [[recording]], tmp_path, datetime(2026, 12, 11, 22, 0))
     assert any(p.name.endswith("-daten.json.gz") for p in result.files)
     assert "Tempo: Vorschlag nicht möglich" in result.text
 
@@ -478,22 +479,29 @@ def test_a_replayed_variant_must_beat_the_replayed_control(night_recording):
     ist kein Gewinn: Dann liegt der Vorteil an der Wiederholung, nicht an der
     Einstellung, und die Live-Daten bleiben maßgeblich."""
     from hupometer.calibrate.replay import Dataset
-    from hupometer.calibrate.tune import tune
+    from hupometer.calibrate.tune import Recording, tune
 
     config, rec, live = night_recording
     labels = [Label(t + 0.8, d, "auto") for t, d in live]
     worse = _worse(rec.frames, live[0][0] + 2)
     variant = {"video.detector.var_threshold": 9.0}
 
+    def groups(*datasets):
+        return [[Recording(d, labels)] for d in datasets]
+
     same = tune(
         config,
-        [Dataset(worse, rec.size), Dataset(rec.frames, rec.size, control=True), Dataset(rec.frames, rec.size, variant)],
-        labels,
+        groups(
+            Dataset(worse, rec.size),
+            Dataset(rec.frames, rec.size, control=True),
+            Dataset(rec.frames, rec.size, variant),
+        ),
     )
     better = tune(
         config,
-        [Dataset(worse, rec.size), Dataset(worse, rec.size, control=True), Dataset(rec.frames, rec.size, variant)],
-        labels,
+        groups(
+            Dataset(worse, rec.size), Dataset(worse, rec.size, control=True), Dataset(rec.frames, rec.size, variant)
+        ),
     )
     assert "video.detector.var_threshold" not in same.changes
     assert better.changes["video.detector.var_threshold"][1] == 9.0
@@ -684,3 +692,176 @@ def test_stream_ends_when_the_capture_is_over(tmp_path):
     finally:
         web.stop()
     assert web.viewers == 0
+
+
+# ------------------------------------------------- Tag und Nacht gemeinsam
+
+
+def _day_and_night(night_recording, day_recording):
+    from hupometer.calibrate.replay import Dataset
+    from hupometer.calibrate.tune import Recording
+
+    night_cfg, nrec, nlive = night_recording
+    day_cfg, drec, dlabels = day_recording
+    nlabels = [Label(t + 0.8, d, "auto") for t, d in nlive]
+    return (
+        night_cfg,
+        day_cfg,
+        [
+            Recording(Dataset(nrec.frames, nrec.size), nlabels, "nacht.json.gz"),
+            Recording(Dataset(drec.frames, drec.size), dlabels, "tag.json.gz"),
+        ],
+    )
+
+
+def test_day_and_night_sessions_are_tuned_together(night_recording, day_recording):
+    """Je eine Einstellung nur für die Nacht und nur für den Tag ist falsch;
+    die gemeinsame Abstimmung korrigiert beide in einem Vorschlag."""
+    from hupometer.calibrate.tune import tune, with_changes
+
+    night_cfg, _, recordings = _day_and_night(night_recording, day_recording)
+    bad = with_changes(
+        night_cfg,
+        {"video.night.min_light_area_px": 50, "video.detector.min_area_px": night_cfg.video.detector.min_area_px * 6},
+    )
+
+    result = tune(bad, [recordings])
+
+    assert result.before.parts[0].score == 0.0 and result.before.parts[1].score < 1.0
+    assert result.after.score == 1.0
+    assert [p.score for p in result.after.parts] == [1.0, 1.0]
+    assert {"video.night.min_light_area_px", "video.detector.min_area_px"} <= set(result.changes)
+
+
+def test_cli_evaluates_several_data_files_together(tmp_path, night_recording, day_recording):
+    from hupometer.calibrate.session import save_data
+    from hupometer.cli import main
+
+    night_cfg, day_cfg, (night, day) = _day_and_night(night_recording, day_recording)
+    save_data(tmp_path / "nacht.json.gz", night_cfg, night.labels, night.data)
+    save_data(tmp_path / "tag.json.gz", day_cfg, day.labels, day.data)
+    out = tmp_path / "out"
+
+    args = ["calibrate", "--data", str(tmp_path / "nacht.json.gz"), "--data", str(tmp_path / "tag.json.gz")]
+    assert main([*args, "--out", str(out)]) == 0
+
+    written = sorted(p.suffix for p in out.iterdir())
+    assert written == [".toml", ".txt"]  # Rohdaten gibt es schon
+    text = next(out.glob("*.txt")).read_text("utf-8")
+    assert "gemeinsame Auswertung von 2 Sitzungen" in text
+    assert "nacht.json.gz" in text and "tag.json.gz" in text and "alle zusammen" in text
+
+
+def test_cli_refuses_sessions_with_another_counting_line(tmp_path, night_recording, day_recording, capsys):
+    from hupometer.calibrate.session import save_data
+    from hupometer.calibrate.tune import with_changes
+    from hupometer.cli import main
+
+    night_cfg, day_cfg, (night, day) = _day_and_night(night_recording, day_recording)
+    moved = with_changes(day_cfg, {"video.counting.line": [[0.4, 0.0], [0.4, 1.0]]})
+    save_data(tmp_path / "nacht.json.gz", night_cfg, night.labels, night.data)
+    save_data(tmp_path / "tag.json.gz", moved, day.labels, day.data)
+
+    args = ["calibrate", "--data", str(tmp_path / "nacht.json.gz"), "--data", str(tmp_path / "tag.json.gz")]
+    assert main([*args, "--out", str(tmp_path / "out")]) == 2
+    assert "Zähllinie" in capsys.readouterr().err
+
+
+def test_a_session_without_input_is_left_out_of_the_joint_tuning(tmp_path, night_recording, day_recording):
+    """Ohne Eingaben wäre jede Zählung dieser Sitzung ein Fehler."""
+    from datetime import datetime
+
+    from hupometer.calibrate import session as S
+
+    night_cfg, _, (night, day) = _day_and_night(night_recording, day_recording)
+    silent = S.Recording(day.data, [], "ohne.json.gz")
+    result = S.analyse(night_cfg, [[night, silent]], tmp_path, datetime(2026, 12, 11, 23, 0), save=False)
+    assert "ohne.json.gz: keine Eingaben, nicht abgestimmt" in result.text
+    assert "Übereinstimmung (F1): 100%" in result.text
+    assert "alle zusammen" not in result.text  # nur die Nachtsitzung wurde verglichen
+
+
+def test_search_stays_above_what_every_session_recorded():
+    """Kleine Flächen schreibt eine Sitzung erst ab der halben Mindestfläche
+    ihrer Aufnahme mit; darunter lässt sich nichts nachspielen."""
+    from hupometer.calibrate.replay import Dataset, FrameData
+    from hupometer.calibrate.tune import coverage_notes, search_space, with_changes
+    from hupometer.config import load_config
+
+    config = with_changes(load_config(), {"video.detector.min_area_px": 150})
+    day = Dataset([FrameData(0.0, False)], (320, 240), area_floor=112.5)
+    values = dict(search_space(config, [day]))["video.detector.min_area_px"]
+    assert min(values) >= 112.5 and 150 in values
+    assert coverage_notes(config, [day]) == []
+    low = with_changes(config, {"video.detector.min_area_px": 100})
+    assert "min_area_px" in coverage_notes(low, [day])[0]
+
+
+def test_light_levels_come_from_the_sessions_that_recorded_lights():
+    from hupometer.calibrate.replay import Dataset, FrameData
+    from hupometer.calibrate.tune import search_space
+    from hupometer.config import load_config
+
+    lights = Dataset([FrameData(0.0, True, spots={160: [], 200: []})], (320, 240))
+    warmup_only = Dataset([FrameData(0.0, True)], (320, 240))
+    values = dict(search_space(load_config(), [lights, warmup_only]))["video.night.light_threshold"]
+    assert values == [160, 200]
+
+
+def test_each_session_keeps_its_own_reaction_time(night_recording, day_recording):
+    from dataclasses import replace
+
+    from hupometer.calibrate.tune import tune
+
+    night_cfg, _, (night, day) = _day_and_night(night_recording, day_recording)
+    slow = replace(day, labels=[Label(lb.t + 1.8, lb.direction, lb.kind) for lb in day.labels])  # 2,5 s statt 0,7 s
+    result = tune(night_cfg, [[night, slow]])
+    assert [round(p.lag, 1) for p in result.after.parts] == [0.8, 2.5]
+    assert result.after.score == 1.0
+
+
+def _save_pair(tmp_path, night_recording, day_recording, day_changes=None):
+    from hupometer.calibrate.session import save_data
+    from hupometer.calibrate.tune import with_changes
+
+    night_cfg, day_cfg, (night, day) = _day_and_night(night_recording, day_recording)
+    if day_changes:
+        day_cfg = with_changes(day_cfg, day_changes)
+    save_data(tmp_path / "nacht.json.gz", night_cfg, night.labels, night.data)
+    save_data(tmp_path / "tag.json.gz", day_cfg, day.labels, day.data)
+    return ["calibrate", "--data", str(tmp_path / "nacht.json.gz"), "--data", str(tmp_path / "tag.json.gz")]
+
+
+def test_joint_run_starts_from_the_last_file_and_names_differences(tmp_path, night_recording, day_recording):
+    from hupometer.cli import main
+
+    args = _save_pair(tmp_path, night_recording, day_recording, {"video.tracker.max_missed_frames": 7})
+    assert main([*args, "--out", str(tmp_path / "out")]) == 0
+    text = next((tmp_path / "out").glob("*.txt")).read_text("utf-8")
+    assert "Ausgangspunkt: Einstellungen von tag.json.gz" in text
+    assert "video.tracker.max_missed_frames" in text.split("Eingaben:")[0]
+
+
+def test_cli_refuses_unreadable_or_repeated_data_files(tmp_path, night_recording, day_recording, capsys):
+    from hupometer.cli import main
+
+    args = _save_pair(tmp_path, night_recording, day_recording)
+    (tmp_path / "kaputt.json.gz").write_bytes(b"kein gzip")
+    out = ["--out", str(tmp_path / "out")]
+    assert main([*args, "--data", str(tmp_path / "kaputt.json.gz"), *out]) == 2
+    assert "nicht lesbar" in capsys.readouterr().err
+    assert main([*args, "--data", args[2], *out]) == 2
+    assert "doppelt" in capsys.readouterr().err
+
+
+def test_sessions_with_another_image_size_or_rotation_are_refused(night_recording):
+    from hupometer.calibrate.replay import Dataset
+    from hupometer.calibrate.session import check_joint
+    from hupometer.calibrate.tune import with_changes
+
+    config, rec, _ = night_recording
+    data = Dataset(rec.frames, rec.size)
+    with pytest.raises(ValueError, match="Bildgröße"):
+        check_joint([config, config], [data, Dataset(rec.frames, (640, 480))])
+    with pytest.raises(ValueError, match="Drehung"):
+        check_joint([config, with_changes(config, {"video.rotate": 180})], [data, data])
