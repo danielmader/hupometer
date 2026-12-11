@@ -151,3 +151,22 @@ def test_cameras_open_with_v4l2_also_by_their_stable_name(source, v4l2):
 
     assert uses_v4l2(int(source) if source.isdigit() else source) is v4l2
 
+
+def test_a_jump_back_over_the_line_does_not_count_the_opposite_direction():
+    """Nachts springt eine Spur zwischen einem einzelnen Licht und der ganzen
+    Lichtgruppe; ihr Mittelpunkt hüpft dabei zurück über die Zähllinie
+    (Aufnahme 2026-12-11 20:28, 83 s und 183 s). Gezählt wird die Richtung,
+    in die das Fahrzeug fährt."""
+    from hupometer.video.counter import VehicleCounter
+    from hupometer.video.tracker import Observation, Track
+
+    cfg = load_config(overrides={"video": {"counting": {"line": [[0.5, 0.0], [0.5, 1.0]]}}}).video
+    counter = VehicleCounter(cfg, 320, 240, wall_clock=lambda t: t)
+    tr = Track(id=1)
+    # Mittelpunkte wie Spur 16 der Aufnahme; Zähllinie bei x = 160
+    for k, x in enumerate([171, 177, 154, 157, 165, 171, 179, 184]):
+        tr.observations.append(Observation(k / 15, Detection(x - 3, 120, 6, 6, 30), True))
+        counter._check_crossing(tr)
+    events = counter._finalize([tr])
+    assert [ev.direction for ev in events] == [cfg.counting.direction_names[0]]
+    assert events[0].wall_time == pytest.approx(4 / 15)

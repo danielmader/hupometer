@@ -28,9 +28,11 @@ class Track:
     id: int
     observations: list[Observation] = field(default_factory=list)
     missed: int = 0
-    # Zählinformation
+    # Zählinformation: erste Überquerung (für die Live-Anzeige) und alle
+    # Überquerungen; welche zählt, entscheidet der Zähler am Ende der Spur.
     crossed_direction: Optional[int] = None
     crossed_t: Optional[float] = None
+    crossings: list[tuple[int, float]] = field(default_factory=list)
 
     @property
     def last(self) -> Observation:

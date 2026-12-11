@@ -10,7 +10,7 @@ Stand: 2026-12-11
 - README aufgeteilt: Überblick im README, Anleitungen in `docs/`.
 - Lizenz (MIT), CHANGELOG, CI (ruff, pytest mit aktuellen Versionen und mit
   den Bookworm-Versionen), `uv.lock`.
-- 85 Tests laufen am PC grün, mit Python 3.13 und mit Python 3.11,
+- 91 Tests laufen am PC grün, mit Python 3.13 und mit Python 3.11,
   numpy 1.24.0, OpenCV 4.6.0.
 - Auf GitHub als privates Repo `danielmader/hupometer`, Arbeit direkt auf
   `main` (Daniel, 2026-12-11: vorerst kein `testing`).
@@ -30,6 +30,12 @@ Stand: 2026-12-11
   bei schräger Straße, Datenverlust bei Fehlern in der Auswertung, Bilder
   nach Strg+C); alle behoben, je mit Test. Ein zweites Review der
   Korrekturen fand 5 weitere kleine Punkte; ebenfalls behoben.
+- Doppelzählung in Gegenrichtung behoben (Nachtaufnahme 20:28, 83 s und
+  183 s): Der Mittelpunkt einer Spur sprang zwischen einem Licht und der
+  ganzen Lichtgruppe zurück über die Zähllinie. Jetzt zählt die erste
+  Überquerung in Fahrtrichtung. 20:28 hat damit 51 statt 53 Zählungen, und
+  bei 478 s stimmt die Richtung jetzt (vorher „nach rechts“, das Auto fuhr
+  nach links); 19:28 und 19:48 unverändert.
 - 15-Minuten-Auswertung als Video: `TrafficCounting/aufnahmen/auswertung-2026-12-11-2028.mp4`
   (Werkzeug außerhalb des Repos; 53 Zählungen, Stichprobe stimmig).
 
@@ -40,9 +46,6 @@ Stand: 2026-12-11
   Weboberfläche und Ablauf über HTTP mit einer Videodatei.
 - Auf dem Pi 2 sind Speicherbedarf (15 min etwa 170 MB Bildpuffer, am PC
   gemessen; Obergrenze 400 MB) und Dauer der Auswertung nicht gemessen.
-- Bei der Nachtaufnahme von 20:28 zählte hupometer zweimal gleichzeitig ein
-  Auto in beiden Richtungen (bei 83 s und 183 s), obwohl nur eines fuhr.
-  Ursache nicht untersucht.
 - Nie auf einem echten Raspberry Pi 2 mit Kamera und Mikrofon gelaufen. Die
   Bildrate von 10–15 fps ist hochgerechnet, nicht gemessen.
 - Nachtmodus nicht geprüft bei Regen (Spiegelungen auf nasser Fahrbahn) und

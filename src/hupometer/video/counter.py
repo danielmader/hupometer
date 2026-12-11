@@ -11,7 +11,7 @@ import numpy as np
 from ..config import VideoConfig
 from ..events import VehicleEvent
 from .detector import Detection
-from .geometry import CountingLine, GroundPlane, to_pixels
+from .geometry import CountingLine, GroundPlane, side_of_line, to_pixels
 from .night import CrossingMerger
 from .tracker import CentroidTracker, Observation, Track
 
@@ -78,18 +78,47 @@ class VehicleCounter:
         return self._finalize(self.tracker.flush())
 
     def _check_crossing(self, tr: Track) -> None:
-        if tr.crossed_direction is not None or len(tr.observations) < 2:
+        if len(tr.observations) < 2:
             return
         prev = tr.observations[-2].det.centroid
         cur = tr.observations[-1].det.centroid
         direction = self.line.crossing_direction(prev, cur)
-        if direction is not None:
+        if direction is None:
+            return
+        tr.crossings.append((direction, tr.observations[-1].t))
+        if tr.crossed_direction is None:
             tr.crossed_direction = direction
             tr.crossed_t = tr.observations[-1].t
+
+    def _travel_direction(self, tr: Track) -> Optional[int]:
+        """Richtung, in die die Spur überwiegend fährt (Median der Schritte
+        quer zur Zähllinie); None, wenn sie im Mittel steht."""
+        sides = [side_of_line(o.det.centroid, self.line.a, self.line.b) for o in tr.observations]
+        steps = [b - a for a, b in zip(sides, sides[1:], strict=False)]
+        if not steps:
+            return None
+        median = float(np.median(steps))
+        return 0 if median < 0 else 1 if median > 0 else None
+
+    def _choose_crossing(self, tr: Track) -> None:
+        """Zählt die erste Überquerung in Fahrtrichtung. Springt der
+        Mittelpunkt einer Spur zurück über die Linie (nachts, wenn sie
+        zwischen einem Licht und der ganzen Lichtgruppe wechselt), zählt
+        dieser Sprung nicht als Fahrzeug in Gegenrichtung."""
+        travel = self._travel_direction(tr)
+        if travel is None or not tr.crossings:
+            return
+        chosen = next(((d, t) for d, t in tr.crossings if d == travel), None)
+        if chosen is None:
+            log.debug("Spur %d: überquert nur gegen ihre Fahrtrichtung", tr.id)
+            tr.crossed_direction = tr.crossed_t = None
+        else:
+            tr.crossed_direction, tr.crossed_t = chosen
 
     def _finalize(self, tracks: list[Track]) -> list[VehicleEvent]:
         events: list[VehicleEvent] = []
         for tr in tracks:
+            self._choose_crossing(tr)
             if tr.crossed_direction is None or tr.crossed_t is None:
                 continue
             if len(tr.observations) < self.cfg.tracker.min_track_frames:

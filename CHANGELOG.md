@@ -25,6 +25,13 @@ Alle wichtigen Änderungen an diesem Projekt. Format nach
 - Kameras unter `/dev/v4l/by-id/…` und anderen Pfaden unter `/dev/` öffnet
   hupometer jetzt ausdrücklich mit V4L2, wie schon `/dev/videoN`.
 
+### Korrigiert
+
+- Nachts zählte hupometer ein Fahrzeug manchmal zusätzlich in der
+  Gegenrichtung oder in der falschen Richtung: Der Mittelpunkt einer Spur
+  sprang zwischen einem Licht und der ganzen Lichtgruppe zurück über die
+  Zähllinie. Jetzt zählt die erste Überquerung in Fahrtrichtung der Spur.
+
 ## [0.1.0] - 2026-12-11
 
 ### Hinzugefügt
