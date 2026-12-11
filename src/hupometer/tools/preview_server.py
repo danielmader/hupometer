@@ -237,7 +237,7 @@ class Preview:
 PAGE = r"""<!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Verkehrszähler – Kamera-Justage</title>
+<title>hupometer – Kamera-Justage</title>
 <style>
  body{font-family:system-ui,sans-serif;margin:16px;background:#111;color:#eee}
  h1{font-size:18px;margin:0 0 8px}

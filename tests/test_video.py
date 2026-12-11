@@ -2,12 +2,12 @@ import threading
 
 import pytest
 
-from verkehrszaehler.config import load_config
-from verkehrszaehler.events import OperationTick, VehicleEvent
-from verkehrszaehler.video.detector import Detection
-from verkehrszaehler.video.pipeline import VideoPipeline
-from verkehrszaehler.video.source import OpenCVSource
-from verkehrszaehler.video.tracker import CentroidTracker
+from hupometer.config import load_config
+from hupometer.events import OperationTick, VehicleEvent
+from hupometer.video.detector import Detection
+from hupometer.video.pipeline import VideoPipeline
+from hupometer.video.source import OpenCVSource
+from hupometer.video.tracker import CentroidTracker
 
 from .synth import IMAGE_POINTS, WORLD_POINTS, Car, make_video
 

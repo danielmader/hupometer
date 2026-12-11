@@ -3,22 +3,22 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from verkehrszaehler.config import load_config
-from verkehrszaehler.events import (
+from hupometer.config import load_config
+from hupometer.events import (
     HornEvent,
     OperationTick,
     RejectedToneEvent,
     VehicleEvent,
 )
-from verkehrszaehler.stats.aggregator import Aggregator
-from verkehrszaehler.stats.report import (
+from hupometer.stats.aggregator import Aggregator
+from hupometer.stats.report import (
     build_report,
     percentile_from_hist,
     share_above,
     to_records,
 )
-from verkehrszaehler.stats.store import StatsStore
-from verkehrszaehler.timeutil import interval_start
+from hupometer.stats.store import StatsStore
+from hupometer.timeutil import interval_start
 
 TZ = ZoneInfo("Europe/Berlin")
 

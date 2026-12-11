@@ -1,8 +1,8 @@
 import numpy as np
 
-from verkehrszaehler.audio.horn import HornDetector
-from verkehrszaehler.config import load_config
-from verkehrszaehler.events import HornEvent, RejectedToneEvent
+from hupometer.audio.horn import HornDetector
+from hupometer.config import load_config
+from hupometer.events import HornEvent, RejectedToneEvent
 
 from .synth import horn_signal, traffic_noise
 

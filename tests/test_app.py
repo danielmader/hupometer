@@ -4,9 +4,9 @@ import wave
 
 import numpy as np
 
-from verkehrszaehler.app import Application
-from verkehrszaehler.cli import main
-from verkehrszaehler.config import load_config
+from hupometer.app import Application
+from hupometer.cli import main
+from hupometer.config import load_config
 
 from .synth import Car, horn_signal, make_video, traffic_noise
 from .test_video import OVERRIDES

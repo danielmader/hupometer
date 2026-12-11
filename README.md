@@ -1,4 +1,4 @@
-# Verkehrszähler
+# hupometer
 
 Verkehrs- und Hupzähler für den Raspberry Pi (ab Pi 2). Eine Webcam zählt
 Fahrzeuge je Richtung, schätzt deren Geschwindigkeit und Größenklasse; ein
@@ -61,7 +61,7 @@ entstehen oder dauerhaft gespeichert werden:
 - Der systemd-Dienst läuft mit `PrivateNetwork=yes`: Er kann technisch keine
   Daten über das Netzwerk senden.
 - Bilder sieht man nur bei der Einrichtung in der Kamera-Vorschau
-  (`verkehrszaehler preview`). Auch dort wird nichts gespeichert.
+  (`hupometer preview`). Auch dort wird nichts gespeichert.
 
 **Hinweis (keine Rechtsberatung):** Auch flüchtige Auswertung von Kamerabild
 und Ton im öffentlichen Raum kann unter die DSGVO fallen. Beim Ton ist
@@ -134,14 +134,14 @@ meist scheitert. Die Debian-Pakete sind fertig übersetzt und optimiert.
 ### 4.2 Projekt auf den Pi bringen
 
 ```bash
-sudo mkdir -p /opt/verkehrszaehler
-sudo chown "$USER": /opt/verkehrszaehler
+sudo mkdir -p /opt/hupometer
+sudo chown "$USER": /opt/hupometer
 # entweder per git …
-git clone <repository-url> /opt/verkehrszaehler
+git clone <repository-url> /opt/hupometer
 # … oder das ZIP vom PC kopieren und entpacken:
-#   scp verkehrszaehler.zip pi@<ip>:/tmp/   (auf dem PC)
-#   unzip /tmp/verkehrszaehler.zip -d /opt/   (auf dem Pi)
-cd /opt/verkehrszaehler
+#   scp hupometer.zip pi@<ip>:/tmp/   (auf dem PC)
+#   unzip /tmp/hupometer.zip -d /opt/   (auf dem Pi)
+cd /opt/hupometer
 ```
 
 ### 4.3a Python-Umgebung mit uv (empfohlen)
@@ -155,7 +155,7 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 exec $SHELL -l                      # neue Shell, damit ~/.local/bin im PATH ist
 uv --version
 
-cd /opt/verkehrszaehler
+cd /opt/hupometer
 uv venv --system-site-packages --python /usr/bin/python3 .venv
 uv pip install --python .venv/bin/python --no-deps -e .
 ```
@@ -173,39 +173,39 @@ uv pip install --python .venv/bin/python --no-deps -e .
 ### 4.3b Python-Umgebung klassisch (ohne uv)
 
 ```bash
-cd /opt/verkehrszaehler
+cd /opt/hupometer
 python3 -m venv --system-site-packages .venv
 .venv/bin/pip install --no-deps -e .
 ```
 
-Beide Wege ergeben dasselbe: das Programm `.venv/bin/verkehrszaehler`.
+Beide Wege ergeben dasselbe: das Programm `.venv/bin/hupometer`.
 
 ### 4.4 Benutzer, Verzeichnisse, Konfiguration
 
 ```bash
 # Dienstbenutzer ohne Login, mit Zugriff auf Kamera und Audio
-sudo useradd --system --home-dir /var/lib/verkehrszaehler --shell /usr/sbin/nologin \
-             --groups video,audio verkehr
+sudo useradd --system --home-dir /var/lib/hupometer --shell /usr/sbin/nologin \
+             --groups video,audio hupometer
 # dein eigener Benutzer braucht für die Justage ebenfalls Kamera/Audio:
 sudo usermod -aG video,audio "$USER"     # danach neu anmelden
 
-sudo mkdir -p /etc/verkehrszaehler /var/lib/verkehrszaehler
-sudo chown verkehr: /var/lib/verkehrszaehler
-sudo cp config/standort.example.toml /etc/verkehrszaehler/standort.toml
-sudo chown "$USER": /etc/verkehrszaehler/standort.toml   # während der Einrichtung editierbar
+sudo mkdir -p /etc/hupometer /var/lib/hupometer
+sudo chown hupometer: /var/lib/hupometer
+sudo cp config/standort.example.toml /etc/hupometer/standort.toml
+sudo chown "$USER": /etc/hupometer/standort.toml   # während der Einrichtung editierbar
 
 # bequem: Programm in den PATH
-sudo ln -s /opt/verkehrszaehler/.venv/bin/verkehrszaehler /usr/local/bin/verkehrszaehler
+sudo ln -s /opt/hupometer/.venv/bin/hupometer /usr/local/bin/hupometer
 ```
 
 Die Standortdatei wird automatisch aus
-`/etc/verkehrszaehler/standort.toml` gelesen (alternativ `-c datei` oder
-Umgebungsvariable `VERKEHRSZAEHLER_CONFIG`).
+`/etc/hupometer/standort.toml` gelesen (alternativ `-c datei` oder
+Umgebungsvariable `HUPOMETER_CONFIG`).
 
 ### 4.5 Prüfen
 
 ```bash
-verkehrszaehler check
+hupometer check
 ```
 
 Das Programm prüft Python, numpy, OpenCV, Schreibrechte, Geometrie, Kamera
@@ -218,8 +218,8 @@ Lösungshinweis.
 
 | Datei | Inhalt |
 |---|---|
-| `src/verkehrszaehler/default.toml` | **alle** Parameter mit Standardwert und Erklärung – nicht ändern |
-| `/etc/verkehrszaehler/standort.toml` | nur die Abweichungen für diesen Standort |
+| `src/hupometer/default.toml` | **alle** Parameter mit Standardwert und Erklärung – nicht ändern |
+| `/etc/hupometer/standort.toml` | nur die Abweichungen für diesen Standort |
 
 Beim Start werden beide zusammengeführt. Abschnitte werden dabei rekursiv
 gemischt, Listen und Einzelwerte komplett ersetzt. Tippfehler fallen sofort
@@ -227,8 +227,8 @@ auf („Unbekannter Schlüssel 'video.detector.min_aera_px' – meinten Sie
 'min_area_px'?“), ebenso falsche Typen und unplausible Werte.
 
 ```bash
-verkehrszaehler show-config              # wirksame Konfiguration (JSON)
-verkehrszaehler show-config --defaults   # nur Standardwerte
+hupometer show-config              # wirksame Konfiguration (JSON)
+hupometer show-config --defaults   # nur Standardwerte
 ```
 
 Ein neuer Standort braucht nur eine neue Standortdatei.
@@ -285,12 +285,12 @@ v4l2-ctl -d /dev/video0 --list-ctrls
 v4l2-ctl -d /dev/video0 --set-ctrl=power_line_frequency=1   # 50 Hz, gegen Flimmern bei Kunstlicht
 ```
 
-Dauerhaft setzen: `ExecStartPre` in `deploy/verkehrszaehler.service` einkommentieren.
+Dauerhaft setzen: `ExecStartPre` in `deploy/hupometer.service` einkommentieren.
 
 ### 6.2 Vorschau starten
 
 ```bash
-verkehrszaehler preview
+hupometer preview
 ```
 
 Dann im Browser `http://<IP-des-Pi>:8080/` öffnen. Die Vorschau zeigt das
@@ -397,7 +397,7 @@ deren Lage auf der Straße du kennst.
 5. **Prüfen.** Das grüne 1-m-Raster muss auf der Fahrbahn „liegen“: Die
    Querlinien folgen Markierungen, die Abstände stimmen mit bekannten Maßen
    überein (z. B. Leitlinien auf Landstraßen: 6 m Strich, 12 m Lücke; innerorts
-   abweichend). `verkehrszaehler check` gibt außerdem die Auflösung in
+   abweichend). `hupometer check` gibt außerdem die Auflösung in
    Pixel pro Meter an der Zähllinie aus. Unter 3 px/m wird es ungenau.
 6. **Testfahrten.** Fahre mehrmals in beiden Richtungen mit konstantem Tempo
    (Tempomat, GPS-Tacho-App) durch und vergleiche mit der Vorschau bzw. dem
@@ -462,7 +462,7 @@ Verstärkung (AGC) schaltest du ab, falls die Karte sie hat.
 ### 7.3 Hupenerkennung abstimmen
 
 ```bash
-verkehrszaehler mic-test
+hupometer mic-test
 ```
 
 Eine Live-Zeile zeigt Pegel, Grundgeräusch, erkannten Grundton (f0),
@@ -502,19 +502,19 @@ grob in dB(SPL). Das ist nur ein Richtwert, keine geeichte Messung.
 ### 8.1 systemd-Dienst
 
 ```bash
-sudo cp deploy/verkehrszaehler.service /etc/systemd/system/
-sudo chown root: /etc/verkehrszaehler/standort.toml    # Einrichtung abgeschlossen
+sudo cp deploy/hupometer.service /etc/systemd/system/
+sudo chown root: /etc/hupometer/standort.toml    # Einrichtung abgeschlossen
 sudo systemctl daemon-reload
-sudo systemctl enable --now verkehrszaehler
-systemctl status verkehrszaehler
-journalctl -u verkehrszaehler -f       # Live-Log, Statusmeldung jede Minute
+sudo systemctl enable --now hupometer
+systemctl status hupometer
+journalctl -u hupometer -f       # Live-Log, Statusmeldung jede Minute
 ```
 
 Der Dienst startet nach Absturz oder Kameraausfall automatisch neu.
 Kamera und Mikrofon werden auch im laufenden Betrieb erneut geöffnet, wenn
 sie kurz weg waren (z. B. USB-Wackler).
 
-Nach Änderungen an der Standortdatei: `sudo systemctl restart verkehrszaehler`.
+Nach Änderungen an der Standortdatei: `sudo systemctl restart hupometer`.
 
 **Vorschau und Dienst gleichzeitig geht nicht**, weil beide die Kamera
 brauchen. Zur Nachjustage den Dienst stoppen, `preview` starten und den
@@ -543,14 +543,14 @@ synchronized: yes“). Ohne Netzwerk brauchst du ein RTC-Modul.
 ## 9. Auswertung
 
 ```bash
-verkehrszaehler report                       # je Stunde, alle Daten
-verkehrszaehler report --day heute -g interval
-verkehrszaehler report --day gestern
-verkehrszaehler report --from 2026-12-01 --to 2027-01-01 -g day
-verkehrszaehler report -g hourofday          # Tagesgang: Mittel je Uhrzeit
-verkehrszaehler report -g weekday            # Wochengang
-verkehrszaehler report -g total --direction stadteinwaerts
-verkehrszaehler report -g day --csv dezember.csv     # CSV für Excel/LibreOffice
+hupometer report                       # je Stunde, alle Daten
+hupometer report --day heute -g interval
+hupometer report --day gestern
+hupometer report --from 2026-12-01 --to 2027-01-01 -g day
+hupometer report -g hourofday          # Tagesgang: Mittel je Uhrzeit
+hupometer report -g weekday            # Wochengang
+hupometer report -g total --direction stadteinwaerts
+hupometer report -g day --csv dezember.csv     # CSV für Excel/LibreOffice
 ```
 
 Beispielausgabe:
@@ -575,10 +575,10 @@ Die CSV-Datei (Semikolon, Dezimalkomma) enthält zusätzlich die Zählungen je
 Klasse, die Anzahl der Tempomessungen, die Hupdauer und verworfene lange Töne.
 
 Die Datenbank ist eine normale SQLite-Datei. Für eigene Auswertungen
-kopierst du sie einfach (`scp pi@<ip>:/var/lib/verkehrszaehler/statistik.sqlite .`).
+kopierst du sie einfach (`scp pi@<ip>:/var/lib/hupometer/statistik.sqlite .`).
 Tabellen: `vehicle_counts`, `speed_histogram`, `horn_counts`, `operation`,
 `events` (optional), `meta`. Das Schema ist in
-`src/verkehrszaehler/stats/store.py` dokumentiert.
+`src/hupometer/stats/store.py` dokumentiert.
 
 ## 10. Genauigkeit und Grenzen
 
@@ -644,7 +644,7 @@ Sichtfeld und 50 km/h (1,4 s) reichen 6 fps knapp, 10 fps sicher.
 | Konfigurationsfehler beim Start | Meldung nennt Schlüssel und erwarteten Wert. `show-config` zeigt das Ergebnis |
 | `report` zeigt keine Daten | Dienst schreibt nur alle 5 min. Pfad der Datenbank prüfen (`--db`) |
 
-Ausführliche Ausgaben: `verkehrszaehler -v <befehl>` (zeigt jedes
+Ausführliche Ausgaben: `hupometer -v <befehl>` (zeigt jedes
 Fahrzeug und jede Hupe im Log).
 
 ## 13. Entwicklung
@@ -657,7 +657,7 @@ von PyPI:
 ```bash
 uv sync --extra opencv        # legt .venv an, inkl. pytest (dependency group "dev")
 uv run pytest                 # Testsuite (synthetische Videos und Hupsignale)
-uv run verkehrszaehler -c config/standort.example.toml show-config
+uv run hupometer -c config/standort.example.toml show-config
 ```
 
 ### Offline-Abstimmung mit Aufnahmen
@@ -671,10 +671,10 @@ ffmpeg -f v4l2 -input_format yuyv422 -video_size 640x480 -framerate 15 -t 60 -i 
 arecord -D plughw:1,0 -f S16_LE -c 1 -r 16000 -d 60 test.wav
 
 # am PC:
-uv run verkehrszaehler -c standort.toml preview --video-file test.mkv   # Vorschau, Endlosschleife
-uv run verkehrszaehler -c standort.toml run --video-file test.mkv --db /tmp/test.sqlite
-uv run verkehrszaehler -c standort.toml mic-test --wav test.wav
-uv run verkehrszaehler -c standort.toml report --db /tmp/test.sqlite -g interval
+uv run hupometer -c standort.toml preview --video-file test.mkv   # Vorschau, Endlosschleife
+uv run hupometer -c standort.toml run --video-file test.mkv --db /tmp/test.sqlite
+uv run hupometer -c standort.toml mic-test --wav test.wav
+uv run hupometer -c standort.toml report --db /tmp/test.sqlite -g interval
 ```
 
 Bei Videodateien gelten die Zeitstempel der Datei. Geschwindigkeiten
@@ -685,14 +685,14 @@ Bildrate des Pi 2 nachstellen.
 ### Projektstruktur
 
 ```
-verkehrszaehler/
+hupometer/
 ├── pyproject.toml              Paket, Abhängigkeiten, ruff/pytest
 ├── config/
 │   └── standort.example.toml   Vorlage für Standortdateien
 ├── deploy/
-│   ├── verkehrszaehler.service systemd-Unit (gehärtet, ohne Netzwerk)
+│   ├── hupometer.service       systemd-Unit (gehärtet, ohne Netzwerk)
 │   └── journald-volatile.conf  Logs nur im RAM
-├── src/verkehrszaehler/
+├── src/hupometer/
 │   ├── default.toml            ALLE Parameter mit Standardwerten
 │   ├── config.py               Laden, Mischen, Typprüfung, Plausibilität
 │   ├── cli.py                  Befehle run/preview/mic-test/check/report/show-config

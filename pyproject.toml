@@ -1,5 +1,5 @@
 [project]
-name = "verkehrszaehler"
+name = "hupometer"
 version = "0.1.0"
 description = "Verkehrs- und Hupzähler für den Raspberry Pi – speichert ausschließlich Statistiken"
 readme = "README.md"
@@ -16,7 +16,7 @@ dependencies = ["numpy>=1.24"]
 opencv = ["opencv-python-headless>=4.6"]
 
 [project.scripts]
-verkehrszaehler = "verkehrszaehler.cli:main"
+hupometer = "hupometer.cli:main"
 
 [dependency-groups]
 dev = ["pytest>=7"]
@@ -26,7 +26,7 @@ requires = ["hatchling>=1.18"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/verkehrszaehler"]
+packages = ["src/hupometer"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

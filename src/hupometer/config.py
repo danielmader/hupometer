@@ -180,7 +180,7 @@ class Config:
 
 
 def load_default_dict() -> dict[str, Any]:
-    text = resources.files("verkehrszaehler").joinpath("default.toml").read_text("utf-8")
+    text = resources.files("hupometer").joinpath("default.toml").read_text("utf-8")
     return tomllib.loads(text)
 
 

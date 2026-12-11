@@ -1,5 +1,5 @@
 # =============================================================================
-#  Verkehrszähler – Standardkonfiguration
+#  hupometer – Standardkonfiguration
 # =============================================================================
 #  Diese Datei enthält ALLE Parameter mit ihren Standardwerten und ist die
 #  einzige Quelle für Defaults. Nicht hier ändern! Stattdessen eine
@@ -12,7 +12,7 @@
 #  Bildkoordinaten sind NORMIERT: x und y jeweils 0.0 … 1.0, Ursprung oben
 #  links, bezogen auf das Bild NACH Drehung/Spiegelung. Dadurch bleiben sie
 #  gültig, wenn sich Kamera- oder Verarbeitungsauflösung ändert. Die
-#  Kamera-Vorschau (`verkehrszaehler preview`) liefert sie per Mausklick.
+#  Kamera-Vorschau (`hupometer preview`) liefert sie per Mausklick.
 # =============================================================================
 
 [site]
@@ -26,7 +26,7 @@ speed_limit_kmh = 50
 
 [storage]
 # SQLite-Datei mit den Statistiken. Verzeichnis muss beschreibbar sein.
-database = "/var/lib/verkehrszaehler/statistik.sqlite"
+database = "/var/lib/hupometer/statistik.sqlite"
 # Länge eines Statistik-Intervalls in Minuten (Teiler von 60 empfohlen).
 interval_minutes = 15
 # Wie oft gesammelte Zahlen auf die SD-Karte geschrieben werden (Sekunden).

@@ -1,6 +1,6 @@
 import numpy as np
 
-from verkehrszaehler.video.geometry import CountingLine, GroundPlane, to_pixels
+from hupometer.video.geometry import CountingLine, GroundPlane, to_pixels
 
 
 def test_to_pixels():

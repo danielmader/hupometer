@@ -1,4 +1,4 @@
-"""Kommandozeile: ``verkehrszaehler <befehl> [optionen]``."""
+"""Kommandozeile: ``hupometer <befehl> [optionen]``."""
 
 from __future__ import annotations
 
@@ -14,14 +14,14 @@ from typing import Optional
 from . import __version__
 from .config import Config, ConfigError, load_config, load_default_dict
 
-ENV_CONFIG = "VERKEHRSZAEHLER_CONFIG"
-DEFAULT_CONFIG = Path("/etc/verkehrszaehler/standort.toml")
+ENV_CONFIG = "HUPOMETER_CONFIG"
+DEFAULT_CONFIG = Path("/etc/hupometer/standort.toml")
 
-log = logging.getLogger("verkehrszaehler")
+log = logging.getLogger("hupometer")
 
 
 def find_config(arg: Optional[str]) -> Optional[Path]:
-    """Reihenfolge: --config, Umgebungsvariable, /etc/verkehrszaehler/standort.toml."""
+    """Reihenfolge: --config, Umgebungsvariable, /etc/hupometer/standort.toml."""
     if arg:
         return Path(arg)
     if os.environ.get(ENV_CONFIG):
@@ -43,7 +43,7 @@ def setup_logging(level: str) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
-        prog="verkehrszaehler",
+        prog="hupometer",
         description="Verkehrs- und Hupzähler – speichert ausschließlich Statistiken.",
     )
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")

@@ -1,10 +1,10 @@
 # =============================================================================
 #  Beispiel einer Standortkonfiguration
 # =============================================================================
-#  Kopieren nach z. B. /etc/verkehrszaehler/standort.toml und anpassen.
+#  Kopieren nach z. B. /etc/hupometer/standort.toml und anpassen.
 #  Hier stehen NUR Werte, die vom Standard abweichen. Alle verfügbaren
-#  Parameter samt Erklärung: src/verkehrszaehler/default.toml
-#  bzw. `verkehrszaehler show-config`.
+#  Parameter samt Erklärung: src/hupometer/default.toml
+#  bzw. `hupometer show-config`.
 # =============================================================================
 
 [site]
@@ -12,7 +12,7 @@ name = "Beispielstraße 12, Blick nach Süden"
 speed_limit_kmh = 30
 
 [storage]
-database = "/var/lib/verkehrszaehler/statistik.sqlite"
+database = "/var/lib/hupometer/statistik.sqlite"
 
 [video]
 source = "/dev/video0"
@@ -23,7 +23,7 @@ capture_fps = 15
 rotate = 0
 
 [video.roi]
-# Mit `verkehrszaehler preview` per Klick ermitteln:
+# Mit `hupometer preview` per Klick ermitteln:
 polygon = [[0.02, 0.45], [0.98, 0.40], [0.98, 0.90], [0.02, 0.95]]
 
 [video.counting]
@@ -52,6 +52,6 @@ classes = [
 device = "plughw:1,0"
 
 [audio.horn]
-# Nach `verkehrszaehler mic-test` ggf. nachjustieren:
+# Nach `hupometer mic-test` ggf. nachjustieren:
 min_harmonic_ratio = 0.45
 min_level_above_floor_db = 10.0
