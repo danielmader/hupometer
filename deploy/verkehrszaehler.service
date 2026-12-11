@@ -1,0 +1,39 @@
+# systemd-Unit für den Dauerbetrieb.
+# Installation: siehe README, Abschnitt "Dauerbetrieb".
+[Unit]
+Description=Verkehrs- und Hupzähler (nur Statistik)
+After=sound.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=verkehr
+Group=verkehr
+SupplementaryGroups=video audio
+Environment=VERKEHRSZAEHLER_CONFIG=/etc/verkehrszaehler/standort.toml
+Environment=PYTHONUNBUFFERED=1
+# Optional: Kameraeinstellungen vor dem Start setzen (Namen je Kamera
+# verschieden, siehe `v4l2-ctl -d /dev/video0 --list-ctrls`). Das "-" vorn
+# sorgt dafür, dass ein Fehler den Start nicht verhindert.
+#ExecStartPre=-/usr/bin/v4l2-ctl -d /dev/video0 --set-ctrl=power_line_frequency=1
+ExecStart=/opt/verkehrszaehler/.venv/bin/verkehrszaehler run
+Restart=always
+RestartSec=10
+# Legt /var/lib/verkehrszaehler mit passenden Rechten an
+StateDirectory=verkehrszaehler
+Nice=5
+
+# Härtung: Der Dienst braucht weder Netzwerk noch Schreibzugriff außerhalb
+# seines Datenverzeichnisses. PrivateNetwork stellt technisch sicher, dass
+# keine Daten das Gerät verlassen können.
+PrivateNetwork=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+
+[Install]
+WantedBy=multi-user.target

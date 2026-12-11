@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+# Standort-Konfigurationen und Daten gehören nicht ins Repository
+config/*.toml
+!config/standort.example.toml
+*.sqlite
+*.sqlite-*
+*.csv
+*.mp4
+*.avi
+*.wav

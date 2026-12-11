@@ -1,0 +1,57 @@
+# =============================================================================
+#  Beispiel einer Standortkonfiguration
+# =============================================================================
+#  Kopieren nach z. B. /etc/verkehrszaehler/standort.toml und anpassen.
+#  Hier stehen NUR Werte, die vom Standard abweichen. Alle verfügbaren
+#  Parameter samt Erklärung: src/verkehrszaehler/default.toml
+#  bzw. `verkehrszaehler show-config`.
+# =============================================================================
+
+[site]
+name = "Beispielstraße 12, Blick nach Süden"
+speed_limit_kmh = 30
+
+[storage]
+database = "/var/lib/verkehrszaehler/statistik.sqlite"
+
+[video]
+source = "/dev/video0"
+fourcc = "YUYV"
+capture_width = 640
+capture_height = 480
+capture_fps = 15
+rotate = 0
+
+[video.roi]
+# Mit `verkehrszaehler preview` per Klick ermitteln:
+polygon = [[0.02, 0.45], [0.98, 0.40], [0.98, 0.90], [0.02, 0.95]]
+
+[video.counting]
+line = [[0.50, 0.35], [0.50, 1.00]]
+direction_names = ["stadteinwaerts", "stadtauswaerts"]
+
+[video.speed]
+enabled = true
+# Vier Punkte auf der Fahrbahn (z. B. Kreidemarken im Abstand von 10 m an
+# beiden Fahrbahnrändern). Reihenfolge in beiden Listen identisch!
+image_points = [[0.10, 0.55], [0.90, 0.52], [0.93, 0.88], [0.07, 0.92]]
+# Weltkoordinaten in Metern: X entlang der Fahrbahn, Y quer dazu.
+world_points = [[0.0, 6.0], [10.0, 6.0], [10.0, 0.0], [0.0, 0.0]]
+road_axis = [1.0, 0.0]
+
+[video.classify]
+mode = "length_m"
+classes = [
+  { name = "zweirad", max = 2.6 },
+  { name = "pkw", max = 6.0 },
+  { name = "transporter", max = 8.0 },
+  { name = "lkw_bus" },
+]
+
+[audio]
+device = "plughw:1,0"
+
+[audio.horn]
+# Nach `verkehrszaehler mic-test` ggf. nachjustieren:
+min_harmonic_ratio = 0.45
+min_level_above_floor_db = 10.0

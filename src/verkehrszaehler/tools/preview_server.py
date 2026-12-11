@@ -1,0 +1,306 @@
+"""Kamera-Vorschau im Browser für die Justage.
+
+Startet die komplette Video-Pipeline und zeigt das Bild mit allen
+Einblendungen (Auswertebereich, Zähllinie, Bodengitter, erkannte Objekte,
+Geschwindigkeiten) als MJPEG-Stream. Per Mausklick ins Bild lassen sich
+normierte Koordinaten für die Konfiguration abgreifen.
+
+Datenschutz: Bilder werden nur an verbundene Browser gestreamt und nirgends
+gespeichert. Die Vorschau ist nur für die Einrichtung gedacht – danach
+beenden (Strg+C).
+
+Änderungen an der Standortdatei werden automatisch übernommen (die Pipeline
+wird neu gestartet), sodass man Datei und Browser nebeneinander offen
+halten kann.
+"""
+
+from __future__ import annotations
+
+import logging
+import signal
+import threading
+import time
+from collections.abc import Callable
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Optional
+from urllib.parse import parse_qs, urlparse
+
+import numpy as np
+
+from ..config import Config, ConfigError
+from ..events import VehicleEvent
+from ..video.detector import Detection
+from ..video.overlay import draw_overlay
+from ..video.pipeline import VideoPipeline
+from ..video.source import OpenCVSource
+
+log = logging.getLogger(__name__)
+
+BOUNDARY = b"--vzframe"
+
+
+class FrameStore:
+    """Hält das jeweils neueste JPEG pro Ansicht im Arbeitsspeicher."""
+
+    def __init__(self) -> None:
+        self.cond = threading.Condition()
+        self.frames: dict[str, bytes] = {}
+        self.seq = 0
+
+    def put(self, frames: dict[str, bytes]) -> None:
+        with self.cond:
+            self.frames = frames
+            self.seq += 1
+            self.cond.notify_all()
+
+    def wait_next(self, last_seq: int, timeout: float = 5.0) -> tuple[int, dict[str, bytes]]:
+        with self.cond:
+            self.cond.wait_for(lambda: self.seq != last_seq, timeout=timeout)
+            return self.seq, self.frames
+
+
+def _encode(img: np.ndarray, quality: int = 80) -> bytes:
+    import cv2
+
+    ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, quality])
+    return buf.tobytes() if ok else b""
+
+
+def make_handler(store: FrameStore, info: Callable[[], dict[str, str]]) -> type[BaseHTTPRequestHandler]:
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, fmt: str, *args: object) -> None:  # leiser
+            log.debug("HTTP %s", fmt % args)
+
+        def do_GET(self) -> None:  # noqa: N802
+            url = urlparse(self.path)
+            view = parse_qs(url.query).get("view", ["overlay"])[0]
+            if url.path == "/":
+                body = PAGE.replace("__INFO__", _info_html(info())).encode()
+                self._send(HTTPStatus.OK, "text/html; charset=utf-8", body)
+            elif url.path == "/frame.jpg":
+                _, frames = store.wait_next(-1, timeout=0.1)
+                self._send(HTTPStatus.OK, "image/jpeg", frames.get(view, b""))
+            elif url.path == "/stream.mjpg":
+                self._stream(view)
+            else:
+                self._send(HTTPStatus.NOT_FOUND, "text/plain", b"nicht gefunden")
+
+        def _send(self, status: HTTPStatus, ctype: str, body: bytes) -> None:
+            self.send_response(status)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _stream(self, view: str) -> None:
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=vzframe")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            seq = -1
+            try:
+                while True:
+                    seq, frames = store.wait_next(seq)
+                    jpg = frames.get(view)
+                    if not jpg:
+                        continue
+                    self.wfile.write(BOUNDARY + b"\r\nContent-Type: image/jpeg\r\nContent-Length: ")
+                    self.wfile.write(str(len(jpg)).encode() + b"\r\n\r\n" + jpg + b"\r\n")
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+
+    return Handler
+
+
+def _info_html(info: dict[str, str]) -> str:
+    rows = "".join(f"<tr><th>{k}</th><td><code>{v}</code></td></tr>" for k, v in info.items())
+    return f"<table class='info'>{rows}</table>"
+
+
+class Preview:
+    def __init__(
+        self,
+        load: Callable[[], Config],
+        config_path: Optional[Path],
+        host: str,
+        port: int,
+        video_file: Optional[str] = None,
+        reload: bool = True,
+    ):
+        self.load = load
+        self.config_path = config_path
+        self.host = host
+        self.port = port
+        self.video_file = video_file
+        self.reload = reload
+        self.store = FrameStore()
+        self.stop = threading.Event()
+        self.cfg: Optional[Config] = None
+        self._last_frame_time = 0.0
+
+    def _info(self) -> dict[str, str]:
+        c = self.cfg
+        if c is None:
+            return {}
+        v = c.video
+        return {
+            "Konfiguration": str(self.config_path or "(nur Standardwerte)"),
+            "video.roi.polygon": str(v.roi.polygon),
+            "video.counting.line": str(v.counting.line),
+            "video.counting.direction_names": str(v.counting.direction_names),
+            "video.speed.enabled": str(v.speed.enabled).lower(),
+            "video.speed.image_points": str(v.speed.image_points),
+            "video.speed.world_points": str(v.speed.world_points),
+            "video.classify.mode": v.classify.mode,
+        }
+
+    def _hook(self, image: np.ndarray, detections: list[Detection], pipe: VideoPipeline) -> None:
+        import cv2
+
+        overlay = draw_overlay(image, detections, pipe)
+        frames = {"overlay": _encode(overlay), "raw": _encode(image)}
+        mask = pipe.detector.last_mask
+        if mask is not None:
+            colored = cv2.cvtColor(mask, cv2.COLOR_GRAY2BGR)
+            frames["mask"] = _encode(cv2.addWeighted(image, 0.4, colored, 0.6, 0))
+        self.store.put(frames)
+
+    @staticmethod
+    def _event(ev: object) -> None:
+        if isinstance(ev, VehicleEvent):
+            speed = f"{ev.speed_kmh:.0f} km/h" if ev.speed_kmh is not None else "– km/h"
+            log.info("Gezählt (nur Vorschau): %s, %s, %s, Größe %.1f", ev.direction, ev.vehicle_class, speed, ev.size)
+
+    def _mtime(self) -> float:
+        try:
+            return self.config_path.stat().st_mtime if self.config_path else 0.0
+        except OSError:
+            return 0.0
+
+    def run(self) -> None:
+        server = ThreadingHTTPServer((self.host, self.port), make_handler(self.store, self._info))
+        server.daemon_threads = True
+        threading.Thread(target=server.serve_forever, name="http", daemon=True).start()
+        shown_host = self.host if self.host not in ("0.0.0.0", "") else "<IP-des-Pi>"
+        log.info("Vorschau läuft: http://%s:%d/  (Beenden mit Strg+C)", shown_host, self.port)
+
+        def handler(signum: int, _f: object) -> None:
+            self.stop.set()
+
+        signal.signal(signal.SIGINT, handler)
+        signal.signal(signal.SIGTERM, handler)
+
+        try:
+            while not self.stop.is_set():
+                try:
+                    self.cfg = self.load()
+                except ConfigError as exc:
+                    log.error("Konfigurationsfehler: %s – warte auf Korrektur …", exc)
+                    self._wait_for_change(self._mtime())
+                    continue
+                mtime = self._mtime()
+                pipe_stop = threading.Event()
+                source = None
+                if self.video_file:
+                    from dataclasses import replace
+
+                    source = OpenCVSource(replace(self.cfg.video, source=self.video_file, backend="opencv"))
+                pipe = VideoPipeline(
+                    self.cfg.video, self._event, pipe_stop, source=source, frame_hook=self._hook, pace_files=True
+                )
+                th = threading.Thread(target=pipe.run, name="video", daemon=True)
+                th.start()
+                changed = self._wait_for_change(mtime, pipe)
+                pipe_stop.set()
+                th.join(timeout=10)
+                if changed:
+                    log.info("Konfiguration geändert – lade neu.")
+                elif pipe.finished.is_set() and self.video_file and not self.stop.is_set():
+                    log.info("Videodatei zu Ende – starte von vorn.")
+        finally:
+            server.shutdown()
+
+    def _wait_for_change(self, mtime: float, pipe: Optional[VideoPipeline] = None) -> bool:
+        while not self.stop.is_set():
+            self.stop.wait(1.0)
+            if self.reload and self.config_path and self._mtime() != mtime:
+                time.sleep(0.3)  # Editor fertig schreiben lassen
+                return True
+            if pipe is not None and pipe.finished.is_set():
+                return False
+        return False
+
+
+PAGE = r"""<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verkehrszähler – Kamera-Justage</title>
+<style>
+ body{font-family:system-ui,sans-serif;margin:16px;background:#111;color:#eee}
+ h1{font-size:18px;margin:0 0 8px}
+ .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+ .view{position:relative;display:inline-block;line-height:0}
+ .view img{width:min(960px,95vw);image-rendering:pixelated;cursor:crosshair;border:1px solid #444}
+ .view canvas{position:absolute;left:0;top:0;pointer-events:none}
+ .panel{max-width:520px;font-size:14px}
+ button{margin:2px 4px 2px 0;padding:4px 10px;background:#333;color:#eee;border:1px solid #666;border-radius:4px;cursor:pointer}
+ button.on{background:#2a5;border-color:#3c6}
+ textarea{width:100%;height:70px;background:#000;color:#9f9;font-family:monospace;font-size:13px}
+ table.info{border-collapse:collapse;font-size:12px;margin-top:10px}
+ table.info th{text-align:left;padding:2px 8px 2px 0;color:#aaa;font-weight:normal;vertical-align:top}
+ code{color:#fd6;word-break:break-all}
+ .hint{color:#aaa;font-size:13px}
+</style></head><body>
+<h1>Kamera-Justage</h1>
+<div class="wrap">
+ <div class="view"><img id="img" src="/stream.mjpg?view=overlay" alt="Kamerabild"><canvas id="cv"></canvas></div>
+ <div class="panel">
+  <div>
+   Ansicht:
+   <button data-view="overlay" class="on">Einblendungen</button>
+   <button data-view="mask">Bewegungsmaske</button>
+   <button data-view="raw">Rohbild</button>
+   <button id="freeze">Standbild</button>
+  </div>
+  <p class="hint">Ins Bild klicken, um Punkte zu sammeln. Die Werte sind normiert
+  (0…1) und können direkt in die Standortdatei kopiert werden:<br>
+  Auswertebereich ≥ 3 Punkte · Zähllinie 2 Punkte · Referenzpunkte genau 4
+  (gleiche Reihenfolge wie <code>world_points</code>).</p>
+  <textarea id="out" readonly></textarea>
+  <div>
+   <button id="undo">Letzten entfernen</button>
+   <button id="clear">Alle löschen</button>
+   <button id="copy">Kopieren</button>
+  </div>
+  <p class="hint">Gelb: Auswertebereich · Rot: Zähllinie mit Richtungen ·
+  Grün: 1-m-Bodenraster (dick alle 5 m) – muss auf der Straße „liegen“ ·
+  Grüne Box: vollständig sichtbar (zählt für Tempo/Größe) · Violette Box:
+  abgeschnitten. Änderungen an der Standortdatei werden automatisch geladen.</p>
+  __INFO__
+ </div>
+</div>
+<script>
+const img=document.getElementById('img'),cv=document.getElementById('cv'),out=document.getElementById('out');
+let pts=[],view='overlay',frozen=false;
+function fmt(){out.value='['+pts.map(p=>'['+p[0].toFixed(3)+', '+p[1].toFixed(3)+']').join(', ')+']';draw();}
+function draw(){cv.width=img.clientWidth;cv.height=img.clientHeight;const c=cv.getContext('2d');
+ c.strokeStyle='#0ff';c.fillStyle='#0ff';c.lineWidth=2;c.font='13px sans-serif';
+ if(pts.length>1){c.beginPath();pts.forEach((p,i)=>{const x=p[0]*cv.width,y=p[1]*cv.height;i?c.lineTo(x,y):c.moveTo(x,y)});
+  if(pts.length>2)c.closePath();c.stroke();}
+ pts.forEach((p,i)=>{const x=p[0]*cv.width,y=p[1]*cv.height;c.beginPath();c.arc(x,y,4,0,7);c.fill();c.fillText(String(i+1),x+6,y-6);});}
+img.addEventListener('click',e=>{const r=img.getBoundingClientRect();
+ pts.push([(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]);fmt();});
+img.addEventListener('load',draw);window.addEventListener('resize',draw);
+document.getElementById('undo').onclick=()=>{pts.pop();fmt();};
+document.getElementById('clear').onclick=()=>{pts=[];fmt();};
+document.getElementById('copy').onclick=()=>{out.select();navigator.clipboard?navigator.clipboard.writeText(out.value):document.execCommand('copy');};
+function setSrc(){img.src=frozen?('/frame.jpg?view='+view+'&t='+Date.now()):('/stream.mjpg?view='+view);}
+document.querySelectorAll('button[data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;
+ document.querySelectorAll('button[data-view]').forEach(x=>x.classList.toggle('on',x===b));setSrc();});
+document.getElementById('freeze').onclick=function(){frozen=!frozen;this.classList.toggle('on',frozen);setSrc();};
+fmt();
+</script></body></html>
+"""

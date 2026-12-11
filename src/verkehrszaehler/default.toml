@@ -1,0 +1,215 @@
+# =============================================================================
+#  Verkehrszähler – Standardkonfiguration
+# =============================================================================
+#  Diese Datei enthält ALLE Parameter mit ihren Standardwerten und ist die
+#  einzige Quelle für Defaults. Nicht hier ändern! Stattdessen eine
+#  Standortdatei anlegen (Vorlage: config/standort.example.toml), die nur die
+#  abweichenden Werte enthält. Beide werden beim Start zusammengeführt:
+#    - Tabellen (Abschnitte) werden rekursiv gemischt,
+#    - Listen und Einzelwerte werden komplett ersetzt.
+#  Unbekannte Schlüssel (Tippfehler) führen zu einer Fehlermeldung.
+#
+#  Bildkoordinaten sind NORMIERT: x und y jeweils 0.0 … 1.0, Ursprung oben
+#  links, bezogen auf das Bild NACH Drehung/Spiegelung. Dadurch bleiben sie
+#  gültig, wenn sich Kamera- oder Verarbeitungsauflösung ändert. Die
+#  Kamera-Vorschau (`verkehrszaehler preview`) liefert sie per Mausklick.
+# =============================================================================
+
+[site]
+# Freier Name des Standorts (landet in der Datenbank und in Berichten).
+name = "unbenannt"
+# Zeitzone für Intervallgrenzen und Berichte (IANA-Name).
+timezone = "Europe/Berlin"
+# Zulässige Höchstgeschwindigkeit; Berichte zeigen den Anteil darüber.
+speed_limit_kmh = 50
+
+
+[storage]
+# SQLite-Datei mit den Statistiken. Verzeichnis muss beschreibbar sein.
+database = "/var/lib/verkehrszaehler/statistik.sqlite"
+# Länge eines Statistik-Intervalls in Minuten (Teiler von 60 empfohlen).
+interval_minutes = 15
+# Wie oft gesammelte Zahlen auf die SD-Karte geschrieben werden (Sekunden).
+# Größer = weniger Schreibzugriffe, aber mehr Verlust bei Stromausfall.
+flush_seconds = 300
+# Klassenbreite des Geschwindigkeits-Histogramms (km/h); daraus wird V85 berechnet.
+speed_bin_kmh = 5
+# Zusätzlich jedes einzelne Ereignis (Zeit, Richtung, Klasse, Tempo) speichern?
+# Weiterhin keine Bilder/Töne – nur Zahlen. Standard: aus.
+store_single_events = false
+
+
+[logging]
+# DEBUG, INFO, WARNING, ERROR
+level = "INFO"
+# Abstand der Statusmeldungen im Log (Sekunden), 0 = aus.
+status_interval_s = 60
+
+
+# -----------------------------------------------------------------------------
+#  VIDEO
+# -----------------------------------------------------------------------------
+[video]
+enabled = true
+# "opencv"   = USB-Webcam (V4L2), Videodatei oder Stream-URL
+# "picamera2" = Raspberry-Pi-Kameramodul über CSI (benötigt python3-picamera2)
+backend = "opencv"
+# opencv: Geräteindex ("0"), Gerätepfad ("/dev/video0"), Dateipfad oder URL.
+# picamera2: wird ignoriert.
+source = "0"
+# Von der Kamera angeforderte Auflösung / Bildrate.
+capture_width = 640
+capture_height = 480
+capture_fps = 15
+# Pixelformat der USB-Kamera: "YUYV" spart auf dem Pi 2 CPU (kein JPEG-
+# Dekodieren), "MJPG" erlaubt höhere Auflösungen bei USB-2.0-Bandbreite.
+# Leer = Kamera-Standard.
+fourcc = "YUYV"
+# Drehung (0, 90, 180, 270) und Spiegelung – vor allen anderen Schritten.
+rotate = 0
+flip_horizontal = false
+flip_vertical = false
+# Bilder werden vor der Analyse auf diese Breite verkleinert (Pixel).
+# 320 ist auf dem Pi 2 ein guter Kompromiss. Alle *_px-Werte unten beziehen
+# sich auf diese Verarbeitungsauflösung.
+process_width = 320
+# Obergrenze der Verarbeitungsrate (Bilder/s). 0 = so schnell wie möglich.
+max_fps = 12
+# Wartezeit vor erneutem Öffnen nach Kamerafehler (Sekunden).
+reconnect_delay_s = 5.0
+
+
+[video.roi]
+# Auswertebereich als Polygon aus normierten Punkten [[x, y], …].
+# Leer = ganzes Bild. Alles außerhalb wird ignoriert (Gehweg, Bäume, Himmel).
+polygon = []
+
+
+[video.detector]
+# Hintergrundmodell (OpenCV MOG2)
+# Anzahl Bilder, aus denen der Hintergrund gelernt wird.
+history = 500
+# Empfindlichkeit: kleiner = empfindlicher (mehr Rauschen), größer = robuster.
+var_threshold = 25.0
+# Schatten erkennen und ignorieren (kostet etwas CPU, hilft bei Sonne).
+detect_shadows = true
+# Lernrate: -1 = automatisch aus history; 0.001 … 0.01 sinnvoll.
+learning_rate = -1.0
+# Weichzeichnen vor der Analyse (ungerade Pixelzahl, 0 = aus).
+blur_kernel = 5
+# Morphologie: Kernelgröße für Öffnen/Schließen und Anzahl Dilatationen.
+morph_kernel = 5
+dilate_iterations = 2
+# Minimale/maximale Objektfläche in Pixeln (Verarbeitungsauflösung).
+# max_area_px = 0 bedeutet unbegrenzt.
+min_area_px = 150
+max_area_px = 0
+# Bilder nach dem Start, in denen nur gelernt und nichts erkannt wird.
+warmup_frames = 100
+
+
+[video.tracker]
+# Maximaler Abstand (Pixel) zwischen erster und zweiter Beobachtung eines
+# neuen Objekts (Geschwindigkeit noch unbekannt). Muss größer sein als der
+# Weg des schnellsten Fahrzeugs zwischen zwei verarbeiteten Bildern.
+max_distance_px = 60.0
+# Danach: maximale Abweichung von der vorhergesagten Position (Pixel).
+# Kleiner = weniger Verwechslungen bei Begegnungen, größer = robuster bei
+# ruckelnder Erkennung.
+max_prediction_error_px = 25.0
+# Wie viele Bilder ein Objekt fehlen darf, bevor die Spur beendet wird.
+max_missed_frames = 6
+# Mindestanzahl Beobachtungen, damit eine Spur gezählt wird.
+min_track_frames = 4
+
+
+[video.counting]
+# Zähllinie als zwei normierte Punkte [[x1, y1], [x2, y2]].
+# Gezählt wird, wenn der Objektmittelpunkt diese Strecke kreuzt.
+line = [[0.5, 0.0], [0.5, 1.0]]
+# Namen der beiden Richtungen. Bei der Standardlinie (senkrecht, Punkt 1 oben)
+# ist die erste Richtung "im Bild von links nach rechts". Allgemein: Die
+# Vorschau zeichnet einen Pfeil mit dem Namen an die Linie – einfach dort
+# ablesen und ggf. die Namen tauschen.
+direction_names = ["richtung_a", "richtung_b"]
+
+
+[video.speed]
+# Geschwindigkeitsschätzung über eine Homographie (Bild → Straßenebene).
+# Erfordert vier Referenzpunkte, deren Lage auf der Straße bekannt ist.
+enabled = false
+# Vier normierte Bildpunkte [[x, y], …] …
+image_points = []
+# … und dieselben Punkte in Metern auf der Straße [[X, Y], …]
+# (beliebiges rechtwinkliges Koordinatensystem auf der Fahrbahn).
+world_points = []
+# Richtung der Fahrbahn im Welt-Koordinatensystem (wird normiert).
+road_axis = [1.0, 0.0]
+# Mindestlänge des beobachteten Wegs entlang der Fahrbahn (Meter).
+min_track_length_m = 4.0
+# Plausibilitätsgrenzen; Werte außerhalb werden verworfen (km/h).
+min_plausible_kmh = 3.0
+max_plausible_kmh = 150.0
+
+
+[video.classify]
+# "length_m": Klassifikation über die Objektlänge entlang der Fahrbahn
+#             (benötigt [video.speed] mit Homographie; ideal bei Seitenansicht).
+# "area_px":  über die Objektfläche in Pixeln (ohne Kalibrierung, grob).
+mode = "area_px"
+# Klassen der Reihe nach: das erste "max", das nicht überschritten wird,
+# bestimmt die Klasse. Ein Eintrag ohne "max" fängt den Rest auf.
+classes = [
+  { name = "zweirad", max = 1500 },
+  { name = "pkw", max = 6000 },
+  { name = "lkw_bus" },
+]
+
+
+# -----------------------------------------------------------------------------
+#  AUDIO
+# -----------------------------------------------------------------------------
+[audio]
+enabled = true
+# Derzeit "arecord" (ALSA-Werkzeug aus alsa-utils).
+backend = "arecord"
+# ALSA-Gerät, z. B. "plughw:1,0" für die erste USB-Soundkarte.
+# Liste: `arecord -L` bzw. `arecord -l`.
+device = "default"
+sample_rate = 16000
+# Analyseblock in Samples (2048 bei 16 kHz = 128 ms, Auflösung 7,8 Hz).
+block_size = 2048
+# Optionaler Korrekturwert, um dBFS in ungefähre dB(SPL) umzurechnen
+# (mit Schallpegelmesser ermittelt). Nur für Anzeige/Statistik.
+calibration_offset_db = 0.0
+
+
+[audio.horn]
+# Suchbereich für den Grundton einer Hupe (Hz). PKW-Hupen liegen meist bei
+# 300–550 Hz, Druckluft-Hörner von LKW teils tiefer.
+f_min_hz = 200.0
+f_max_hz = 800.0
+# Anzahl berücksichtigter Harmonischer (inkl. Grundton).
+harmonics = 5
+# Halbe Breite des Fensters um jede Harmonische (Hz).
+harmonic_tolerance_hz = 16.0
+# Obergrenze des Analysebands (Hz); muss < sample_rate/2 sein.
+analysis_max_hz = 4000.0
+# Anteil der Energie, der auf Grundton + Harmonische entfallen muss (0…1).
+min_harmonic_ratio = 0.45
+# Grundton muss so viel über dem Median des Suchbands liegen (dB).
+min_peak_prominence_db = 18.0
+# Pegel muss so viel über dem gleitenden Grundgeräusch liegen (dB).
+min_level_above_floor_db = 10.0
+# Absolute Mindestlautstärke (dBFS).
+min_level_dbfs = -45.0
+# Ereignislogik (Sekunden)
+min_duration_s = 0.15
+release_s = 0.30
+# Länger andauernde tonale Geräusche (Sirenen, Alarmanlagen) werden nicht
+# als Hupen gezählt, sondern separat als "verworfen" vermerkt.
+max_duration_s = 6.0
+# Zeitkonstante des Grundgeräusch-Schätzers (Sekunden).
+noise_floor_tau_s = 30.0
+# Startwert des Grundgeräuschs (dBFS).
+noise_floor_init_dbfs = -60.0
