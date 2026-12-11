@@ -1,0 +1,37 @@
+# hupometer – Regeln für Agenten
+
+Verkehrs- und Hupzähler für den Raspberry Pi 2. Überblick: `README.md`,
+Aufbau des Codes und Erweiterungspunkte: `docs/entwicklung.md`.
+
+## Datenschutz ist die Kernzusage
+
+Nur Zahlen verlassen den Arbeitsspeicher. Bilder und Tonsamples werden im RAM
+ausgewertet und verworfen; Datenbank, Log und Ereignisse (`events.py`)
+enthalten nur Zählungen, Messwerte und Summen. Einzige Stelle, an der Bilder
+das Programm verlassen: der Live-Stream von `preview` an den Browser, ohne
+Speichern. Prüfe jede Änderung an Video, Audio, Log und Speicher gegen diese
+Zusage; `README.md`, Abschnitt "Datenschutz durch Technik", beschreibt sie
+öffentlich.
+
+## Laufzeitumgebung Pi 2 (armv7l, 32 Bit)
+
+Auf dem Pi kommen numpy und OpenCV aus apt, das Paket selbst wird mit
+`--no-deps` installiert. Am PC fällt nicht auf, wenn das bricht. Deshalb:
+
+- Eine neue Laufzeitabhängigkeit braucht ein Debian-Paket `python3-…` in
+  Bookworm und Trixie und gehört in die apt-Zeile von `docs/installation.md`.
+- Die unteren Versionsgrenzen in `pyproject.toml` bleiben auf dem Stand von
+  Bookworm (Python 3.11, numpy 1.24, OpenCV 4.6). Der CI-Job `test-oldest`
+  testet genau diese Grenzen.
+- Rechenzeit zählt: Der Pi 2 schafft geschätzt 10–15 Bilder pro Sekunde.
+
+## Sprache
+
+Doku, Kommentare, Docstrings und Programmausgaben auf Deutsch.
+Commit-Nachrichten auf Englisch.
+
+## Vor jedem Commit
+
+Dieselben Prüfungen wie `.github/workflows/ci.yml`. Neue Funktionen und
+Korrekturen bekommen einen Eintrag in `CHANGELOG.md` unter `[Unreleased]`.
+Den Stand der Arbeit hält `STATUS.md`.
