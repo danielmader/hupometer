@@ -1,5 +1,5 @@
 # systemd-Unit für den Dauerbetrieb.
-# Installation: siehe README, Abschnitt "Dauerbetrieb".
+# Installation: siehe docs/betrieb.md.
 [Unit]
 Description=Verkehrs- und Hupzähler (nur Statistik)
 After=sound.target

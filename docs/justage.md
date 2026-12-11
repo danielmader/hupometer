@@ -1,0 +1,246 @@
+# Kamera- und Mikrofon-Justage
+
+## Kamera-Justage
+
+### Kamera und Formate ermitteln (USB-Webcam)
+
+```bash
+v4l2-ctl --list-devices
+v4l2-ctl -d /dev/video0 --list-formats-ext
+```
+
+Wähle eine Auflösung, die die Kamera im Format **YUYV** mit mindestens
+10 fps liefert (typisch 640×480 @ 15–30 fps). Bei USB 2.0 schaffen viele
+Kameras höhere Auflösungen nur als MJPG. Das kostet auf dem Pi 2 aber CPU
+fürs Dekodieren und bringt nichts, weil ohnehin auf 320 px verkleinert wird.
+
+```toml
+[video]
+source = "/dev/video0"
+fourcc = "YUYV"
+capture_width = 640
+capture_height = 480
+capture_fps = 15
+```
+
+Für das Pi-Kameramodul: `backend = "picamera2"` (source wird ignoriert).
+
+Kameraeinstellungen gegen Flackern und Belichtungspumpen (Namen je
+Kamera verschieden):
+
+```bash
+v4l2-ctl -d /dev/video0 --list-ctrls
+v4l2-ctl -d /dev/video0 --set-ctrl=power_line_frequency=1   # 50 Hz, gegen Flimmern bei Kunstlicht
+```
+
+Dauerhaft setzen: `ExecStartPre` in `deploy/hupometer.service` einkommentieren.
+
+### Vorschau starten
+
+```bash
+hupometer preview
+```
+
+Dann im Browser `http://<IP-des-Pi>:8080/` öffnen. Die Vorschau zeigt das
+Live-Bild mit allen Einblendungen:
+
+| Farbe | Bedeutung |
+|---|---|
+| gelb | Auswertebereich, Referenzpunkte P1–P4 |
+| rot | Zähllinie mit Richtungspfeilen und -namen |
+| grün (Raster) | 1-m-Bodenraster der Geschwindigkeitskalibrierung, dick alle 5 m |
+| grüne Box | erkanntes Objekt, vollständig sichtbar (zählt für Tempo und Größe) |
+| violette Box | erkanntes Objekt, am Rand abgeschnitten |
+| türkis | Spur mit ID, laufender Geschwindigkeit und Klasse |
+
+Wichtige Bedienelemente:
+
+- **Klick ins Bild** sammelt Punkte. Das Textfeld zeigt sie als
+  TOML-Liste zum Kopieren.
+- **Standbild** friert das Bild ein, damit du präzise klicken kannst.
+- **Bewegungsmaske** zeigt, was der Detektor als bewegt ansieht.
+- **Automatisches Neuladen:** Sobald du die Standortdatei speicherst, startet
+  die Vorschau mit den neuen Werten. Am besten Editor (z. B. per SSH) und
+  Browser nebeneinander öffnen.
+- In den ersten Sekunden (`warmup_frames`) lernt das System den Hintergrund
+  und zählt noch nichts.
+- Zählungen in der Vorschau erscheinen nur im Terminal und werden **nicht**
+  gespeichert.
+
+Die Vorschau beendest du nach der Einrichtung mit Strg+C. Der Dauerbetrieb
+([Dauerbetrieb](betrieb.md#dauerbetrieb)) hat keine Vorschau.
+
+### Ausrichten
+
+Kamera grob ausrichten, bis die Fahrbahn das Bild füllt (siehe
+[Kameraposition](installation.md#kameraposition)). Steht das Bild auf dem Kopf oder
+seitenverkehrt, korrigierst du das mit `rotate`, `flip_horizontal` und
+`flip_vertical`. Das musst du **vor** allen Klick-Koordinaten erledigen.
+
+### Auswertebereich
+
+Klicke ein Polygon um die Fahrbahn (≥ 3 Punkte). Gehwege, Hauseinfahrten,
+Bäume und Himmel lässt du weg. Der Bereich sollte etwas über die Fahrbahn hinaus
+gehen, damit Fahrzeugdächer drin bleiben.
+
+```toml
+[video.roi]
+polygon = [[0.02, 0.45], [0.98, 0.40], [0.98, 0.90], [0.02, 0.95]]
+```
+
+### Zähllinie und Richtungen
+
+Zwei Punkte quer über die Fahrbahn, etwa in der Bildmitte. Dort sind
+Fahrzeuge vollständig und gut getrennt sichtbar. Die Vorschau zeigt an der
+Linie zwei Pfeile mit den Richtungsnamen. Passt die Zuordnung nicht, tauschst
+du einfach die beiden Namen.
+
+```toml
+[video.counting]
+line = [[0.50, 0.35], [0.50, 1.00]]
+direction_names = ["stadteinwaerts", "stadtauswaerts"]
+```
+
+### Detektor abstimmen
+
+Ansicht **Bewegungsmaske** wählen und Verkehr beobachten:
+
+| Beobachtung | Maßnahme |
+|---|---|
+| Rauschen/Flimmern überall | `var_threshold` erhöhen (25 → 40), `blur_kernel` 5 → 7 |
+| Fahrzeuge zerfallen in mehrere Teile | `dilate_iterations` erhöhen, `morph_kernel` 5 → 7 |
+| Zwei Fahrzeuge verschmelzen | `dilate_iterations` senken, Kamera höher/seitlicher |
+| Fußgänger/Radfahrer werden mitgezählt, sollen aber nicht | `min_area_px` erhöhen (gilt für 320 px Breite) |
+| Kleine Fahrzeuge fehlen | `min_area_px` senken |
+| Schatten werden als Objekt erkannt | `detect_shadows = true` (Standard) |
+| Haltende Fahrzeuge „verschwinden“ nach einiger Zeit | normal: Sie werden Teil des Hintergrunds. `history` erhöhen, wenn es zu schnell geht |
+| Eine Spur springt bei Begegnungen auf das andere Fahrzeug | `max_prediction_error_px` senken |
+| Schnelle Fahrzeuge werden nicht verfolgt (mehrere IDs) | `max_distance_px` erhöhen oder höhere Bildrate |
+
+### Geschwindigkeit kalibrieren
+
+Die Geschwindigkeit wird über eine **Homographie** bestimmt. Sie bildet
+Bildpunkte auf die Fahrbahnebene in Metern ab. Dazu brauchst du vier Punkte,
+deren Lage auf der Straße du kennst.
+
+1. **Referenzpunkte festlegen.** Am einfachsten ist ein Rechteck auf der
+   Fahrbahn: zwei Punkte am nahen Fahrbahnrand im Abstand *L*
+   (z. B. 10–20 m) und die zwei gegenüberliegenden Punkte am fernen Rand.
+   Gut geeignet sind Kreidemarken, Fugen, Leitpfosten-Füße oder
+   Fahrbahnmarkierungen. Messen mit Maßband oder Messrad. Die Fahrbahnbreite
+   misst du ebenfalls. Je größer das Rechteck, desto genauer.
+2. **Weltkoordinaten** in Metern eintragen: X entlang der Fahrbahn, Y quer.
+3. **Bildpunkte** in der Vorschau per Standbild anklicken, **in derselben
+   Reihenfolge** wie die Weltpunkte.
+4. Eintragen und `enabled = true` setzen:
+
+   ```toml
+   [video.speed]
+   enabled = true
+   image_points = [[0.10, 0.55], [0.90, 0.52], [0.93, 0.88], [0.07, 0.92]]
+   world_points = [[0.0, 6.0], [20.0, 6.0], [20.0, 0.0], [0.0, 0.0]]
+   road_axis = [1.0, 0.0]          # Fahrbahn verläuft entlang X
+   ```
+
+5. **Prüfen.** Das grüne 1-m-Raster muss auf der Fahrbahn „liegen“: Die
+   Querlinien folgen Markierungen, die Abstände stimmen mit bekannten Maßen
+   überein (z. B. Leitlinien auf Landstraßen: 6 m Strich, 12 m Lücke; innerorts
+   abweichend). `hupometer check` gibt außerdem die Auflösung in
+   Pixel pro Meter an der Zähllinie aus. Unter 3 px/m wird es ungenau.
+6. **Testfahrten.** Fahre mehrmals in beiden Richtungen mit konstantem Tempo
+   (Tempomat, GPS-Tacho-App) durch und vergleiche mit der Vorschau bzw. dem
+   Terminal. Weicht die Messung systematisch ab, sind meist die Referenzpunkte
+   ungenau (Maß oder Klick).
+
+Verwendet wird der **Aufstandspunkt** (Unterkante Mitte) jedes Objekts, und
+nur Beobachtungen, in denen das Objekt vollständig sichtbar ist (grüne Box).
+Die Geschwindigkeit ist die Steigung einer Ausgleichsgeraden über die ganze
+Spur. Einzelne Ausreißer-Bilder fallen dadurch kaum ins Gewicht.
+
+### Klassifikation
+
+Mit Geschwindigkeitskalibrierung (empfohlen) über die Länge in Metern:
+
+```toml
+[video.classify]
+mode = "length_m"
+classes = [
+  { name = "zweirad", max = 2.6 },
+  { name = "pkw", max = 6.0 },
+  { name = "transporter", max = 8.0 },
+  { name = "lkw_bus" },              # Auffangklasse ohne max
+]
+```
+
+Die Vorschau zeigt an jeder Spur die gemessene Größe, so findest du passende
+Grenzen. Ohne Kalibrierung nutzt du `mode = "area_px"` und legst die Grenzen
+in Pixeln fest. Das ist grob und hängt von der Entfernung zur Kamera ab.
+
+## Mikrofon-Justage
+
+### Gerät finden
+
+```bash
+arecord -l       # Karten/Geräte, z. B. "card 1: Device [USB Audio Device], device 0"
+arecord -L       # ALSA-Namen
+```
+
+In der Standortdatei verwendest du `plughw:<karte>,<gerät>`. Das `plug`
+übernimmt Abtastratenwandlung und Mono-Mischung:
+
+```toml
+[audio]
+device = "plughw:1,0"
+```
+
+Da sich die Kartennummer nach einem Neustart ändern kann, ist der Name
+stabiler: `device = "plughw:CARD=Device,DEV=0"` (Name aus `arecord -L`).
+
+### Aufnahmepegel einstellen
+
+```bash
+alsamixer -c 1        # F4 = Aufnahme, "Mic"/"Capture" auswählen, mit ↑/↓ einstellen
+sudo alsactl store    # Einstellung dauerhaft speichern
+```
+
+Ziel: Normaler Verkehr liegt etwa bei −50 bis −30 dBFS, eine nahe Hupe
+erreicht nicht 0 dBFS (sonst übersteuert das Signal). Automatische
+Verstärkung (AGC) schaltest du ab, falls die Karte sie hat.
+
+### Hupenerkennung abstimmen
+
+```bash
+hupometer mic-test
+```
+
+Eine Live-Zeile zeigt Pegel, Grundgeräusch, erkannten Grundton (f0),
+Harmonischen-Anteil („Harm“) und Prominenz. Ein `*` bedeutet, dass die
+Schwelle erfüllt ist, „HUPE?“ heißt, alle Bedingungen sind erfüllt.
+Erkannte Hupen werden als Zeile ausgegeben.
+
+Vorgehen:
+
+1. 1–2 Minuten nur Hintergrund laufen lassen, damit sich das Grundgeräusch
+   einpendelt.
+2. Hupen lassen (eigenes Auto in verschiedenen Abständen, kurz/lang,
+   Doppelhupe).
+3. Mit Strg+C beenden. Die Auswertung zeigt die Werte von Hintergrund und
+   Hupen und schlägt Mindestschwellen vor.
+
+| Beobachtung | Maßnahme in `[audio.horn]` |
+|---|---|
+| Hupen werden nicht erkannt, Harm zu niedrig | `min_harmonic_ratio` senken (nicht unter Hintergrund-99-%-Wert + 0,05) |
+| Hupen nicht erkannt, Pegel zu knapp über Grund | `min_level_above_floor_db` senken, Mikro näher |
+| Fehlalarme durch Motorräder/Laubbläser | `min_harmonic_ratio` und `min_peak_prominence_db` erhöhen, `f_min_hz` anheben |
+| Lkw-Druckluftfanfaren fehlen | `f_min_hz` auf 150 senken |
+| Doppelhupe zählt doppelt | `release_s` erhöhen (0,3 → 0,5) |
+| Sirenen werden als Hupe gezählt | `max_duration_s` senken (6 → 4) |
+
+Vogelgesang liegt meist über 2 kHz und damit außerhalb des Suchbands.
+
+### Optional: Pegel in dB(SPL)
+
+Mit einem Schallpegelmesser neben dem Mikrofon die Differenz zwischen
+angezeigtem dB(SPL) und den dBFS im `mic-test` bestimmen und als
+`calibration_offset_db` eintragen. Dann sind die gespeicherten Spitzenpegel
+grob in dB(SPL). Das ist nur ein Richtwert, keine geeichte Messung.

@@ -8,7 +8,7 @@ license = { text = "MIT" }
 authors = [{ name = "Daniel" }]
 # numpy und OpenCV kommen auf dem Raspberry Pi (32 Bit / armv7l) aus den
 # Debian-Paketen (python3-numpy, python3-opencv), weil PyPI dafür keine
-# fertigen Wheels anbietet. Siehe README, Abschnitt "Installation".
+# fertigen Wheels anbietet. Siehe docs/installation.md.
 dependencies = ["numpy>=1.24"]
 
 [project.optional-dependencies]
