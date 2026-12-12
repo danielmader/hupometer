@@ -26,6 +26,11 @@ Alle wichtigen Änderungen an diesem Projekt. Format nach
 
 ### Hinzugefügt
 
+- Notebook `notebooks/labor.ipynb` zum Ausprobieren am PC: Geometrie,
+  Bewegungserkennung und Erkennungsmodell im Vergleich an einer Szene mit
+  bekanntem Soll, Webcam, Hupenerkennung, Statistik. Eigene Werte in
+  `notebooks/lokal.toml` (nicht im Repo). Ein Test lehnt Notebooks mit
+  gespeicherten Ausgaben ab, weil diese Kamerabilder enthalten können.
 - Erkennungsmodell YOLOX-nano für Pi 4/5 oder PC
   (`[video.detector] method = "model"`, `[video.model]`): Bei Tag findet ein
   neuronales Netz über OpenCV DNN die Fahrzeuge und nennt ihren Typ (Auto,

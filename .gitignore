@@ -18,3 +18,9 @@ config/*.toml
 
 # Lokale Claude-Code-Einstellungen
 .claude/settings.local.json
+
+# Notebooks: eigene Werte und Zwischenstände von Jupyter
+notebooks/lokal.toml
+.ipynb_checkpoints/
+# Erkennungsmodell: wird mit hupometer model-download geladen
+*.onnx

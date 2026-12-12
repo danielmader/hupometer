@@ -17,6 +17,14 @@ Für Jupyter-Notebooks zusätzlich Kernel und matplotlib installieren:
 uv sync --extra opencv --group notebook
 ```
 
+`notebooks/labor.ipynb` führt durch die Teile des Pakets: Geometrie an einem
+Foto, Bewegungserkennung und Erkennungsmodell an synthetischen Szenen, Webcam,
+Hupenerkennung, Statistik. Eigene Werte (Kamera, Mikrofon, Foto, Pfad des
+Modells) stehen in `notebooks/lokal.toml`, die nicht ins Repo kommt; das
+Notebook beschreibt sie. Vor einem Commit in VS Code *Clear All Outputs*:
+Ausgaben können Kamerabilder enthalten, und `tests/test_notebooks.py` lehnt
+sie ab.
+
 ## Offline-Abstimmung mit Aufnahmen
 
 Für die Parameterabstimmung am PC kannst du einmalig eine kurze

@@ -10,7 +10,7 @@ Stand: 2026-12-12
 - README aufgeteilt: Überblick im README, Anleitungen in `docs/`.
 - Lizenz (MIT), CHANGELOG, CI (ruff, pytest mit aktuellen Versionen und mit
   den Bookworm-Versionen), `uv.lock`.
-- 179 Tests laufen am PC grün, mit Python 3.13 und mit Python 3.11,
+- 182 Tests laufen am PC grün, mit Python 3.13 und mit Python 3.11,
   numpy 1.24.0, OpenCV 4.6.0.
 - Auf GitHub als öffentliches Repo `danielmader/hupometer` (Daniel hat es am
   2026-12-12 veröffentlicht). Bis 0.2.0 Arbeit direkt auf `main`; seit
@@ -94,6 +94,15 @@ Stand: 2026-12-12
   Video, in dem das Auto aus diesem Bild zweimal durchs Bild fährt: 2
   Zählungen, je Richtung eine. Zeit je Bild am PC (Ryzen 7 4750U): 10,5 ms
   mit OpenCV 5.1, 37 ms mit 4.6.
+- Notebook `notebooks/labor.ipynb` (Daniel, 2026-12-12: die beiden Notebooks
+  außerhalb des Repos, `playground.ipynb` und `howto-tflite.ipynb`, mit dem
+  Modell zusammenführen und ins Repo nehmen). Das TFLite-Howto ist durch
+  YOLOX über hupometer ersetzt. Am PC ohne die Zellen mit Tag `hardware`
+  mit nbclient ausgeführt, einmal mit dem Beispielbild von YOLOX und einmal
+  mit Daniels Foto: In der Szene mit 3 Autos, einem gelben Fußgänger und
+  einem Schatten zählte die Bewegungserkennung 4 (den Fußgänger mit), das
+  Modell 3. Die Zellen für Webcam und Mikrofon sind aus dem alten Notebook
+  übernommen und in der neuen Fassung nicht ausgeführt.
 - 15-Minuten-Auswertung als Video: `TrafficCounting/aufnahmen/auswertung-2026-12-11-2028.mp4`
   (Werkzeug außerhalb des Repos; 53 Zählungen, Stichprobe stimmig).
 
