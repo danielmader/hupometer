@@ -11,9 +11,10 @@ Kamera ─► Vorverarbeitung ─► Hintergrundmodell ─► Tracker ─► Zä
 Mikrofon ─► FFT je 128 ms ─► Grundton + Harmonische ─► Ereignislogik ─────────────────┘
 ```
 
-> **Stand: erster Entwurf (0.1.0).** Die Tests laufen mit synthetischen Videos
-> und Hupsignalen. Auf einem echten Raspberry Pi mit Kamera und Mikrofon ist
-> das Programm noch nicht erprobt.
+> **Stand: 0.2.0, erste veröffentlichte Version.** Die Tests laufen mit
+> synthetischen Videos und Hupsignalen. Zählung und Kalibrierung liefen am PC
+> mit einer USB-Kamera an einer echten Straße. Auf einem Raspberry Pi und mit
+> echtem Mikrofon ist das Programm noch nicht erprobt.
 
 ![Kamera-Vorschau zur Justage an einer synthetischen Testszene](docs/bilder/vorschau-beispiel.jpg)
 

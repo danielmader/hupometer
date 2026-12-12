@@ -1,6 +1,6 @@
 [project]
 name = "hupometer"
-version = "0.1.0"
+version = "0.2.0"
 description = "Verkehrs- und Hupzähler für den Raspberry Pi – speichert ausschließlich Statistiken"
 readme = "README.md"
 requires-python = ">=3.11"

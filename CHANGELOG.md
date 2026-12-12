@@ -6,6 +6,10 @@ Alle wichtigen Änderungen an diesem Projekt. Format nach
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-12
+
+Erste veröffentlichte Version.
+
 ### Hinzugefügt
 
 - Abhängigkeitsgruppe `notebook` (ipykernel, matplotlib), um das Paket in
@@ -63,6 +67,8 @@ Alle wichtigen Änderungen an diesem Projekt. Format nach
 
 ## [0.1.0] - 2026-12-11
 
+Erster Entwurf, nicht veröffentlicht.
+
 ### Hinzugefügt
 
 - Erster Entwurf: Fahrzeugzählung je Richtung mit Tempo und Größenklasse
@@ -70,3 +76,6 @@ Alle wichtigen Änderungen an diesem Projekt. Format nach
 - Befehle `run`, `preview`, `mic-test`, `check`, `report`, `show-config`.
 - Standortdatei getrennt von den Standardwerten in `default.toml`.
 - systemd-Dienst ohne Netzwerkzugriff.
+
+[Unreleased]: https://github.com/danielmader/hupometer/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/danielmader/hupometer/releases/tag/v0.2.0

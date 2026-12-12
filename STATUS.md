@@ -12,8 +12,12 @@ Stand: 2026-12-12
   den Bookworm-Versionen), `uv.lock`.
 - 128 Tests laufen am PC grün, mit Python 3.13 und mit Python 3.11,
   numpy 1.24.0, OpenCV 4.6.0.
-- Auf GitHub als privates Repo `danielmader/hupometer`, Arbeit direkt auf
-  `main` (Daniel, 2026-12-11: vorerst kein `testing`).
+- Auf GitHub als öffentliches Repo `danielmader/hupometer` (Daniel hat es am
+  2026-12-12 veröffentlicht), Arbeit direkt auf `main` (Daniel, 2026-12-11:
+  vorerst kein `testing`). Version 0.2.0 mit Tag `v0.2.0` und Release.
+  Regelsätze für `main` (2026-12-12): kein Force-Push, kein Löschen, für
+  alle; Pull Request mit grüner CI (`lint`, `test`, `test-oldest`) und
+  lineare Historie, Admins dürfen direkt pushen.
 - Kamera gewählt: DICOTA D31841 (USB, mit Mikrofon; Daniel, 2026-12-11).
 - Nachtmodus (`src/hupometer/video/night.py`): zählt an Scheinwerfern und
   Rücklichtern. Geprüft an zwei Nachtaufnahmen außerhalb des Repos
@@ -85,9 +89,6 @@ Stand: 2026-12-12
 - Nachtmodus nicht geprüft bei Regen (Spiegelungen auf nasser Fahrbahn) und
   in der Dämmerung (Umschaltschwellen `enter_below`/`leave_above` sind
   geschätzt, nicht an einer Aufnahme über den Sonnenuntergang gemessen).
-- Das Repo `danielmader/hupometer` ist privat. Öffentlich machen entscheidet
-  Daniel. Solange es privat ist, braucht `git clone` auf dem Pi eine
-  Anmeldung bei GitHub.
 
 ## Nächste Schritte
 
