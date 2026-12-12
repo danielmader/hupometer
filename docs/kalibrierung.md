@@ -36,6 +36,8 @@ Auswertebereich und Zähllinie.
    erscheint er im Bericht als zusätzliche Zählung.
    Du musst nicht live eingeben: Verpasstes trägst du danach im Abspieler
    nach (Schritt 5).
+
+   ![Eingabe während der Aufnahme an einer synthetischen Testszene](bilder/kalibrierung-eingabe.png)
 5. Nach der eingestellten Zeit oder mit „Aufnahme beenden“ zeigt die Seite
    den **Abspieler**: die Aufnahme mit Auswertebereich und Zähllinie, ohne
    Erkennung. Unter dem Bild markiert die Leiste deine Eingaben.
@@ -51,11 +53,15 @@ Auswertebereich und Zähllinie.
    eine Eingabe. Drücke wie live, wenn ein Fahrzeug die Linie überquert:
    hupometer rechnet für alle Eingaben einer Sitzung mit einer gemeinsamen
    Reaktionszeit.
+
+   ![Abspieler nach der Aufnahme: Bild mit Auswertebereich und Zähllinie, darunter die Eingaben als Marken](bilder/kalibrierung-abspieler.png)
 6. „Auswerten“ startet die Auswertung; danach sind die Bilder gelöscht. Der
    Bericht erscheint im Browser und im Terminal. Startet niemand die
    Auswertung, löscht hupometer die Bilder nach 12 Stunden und wertet nur
    die Eingaben und Live-Daten aus; die Seite nennt die Uhrzeit. `Strg+C`
    im Terminal wertet sofort aus, ohne Abspieler.
+
+   ![Bericht im Browser nach der Auswertung](bilder/kalibrierung-bericht.png)
 7. Den Vorschlag (`kalibrierung-….toml`) prüfen und die Werte in die
    Standortdatei übernehmen. Dann den Dienst wieder starten.
 

@@ -52,6 +52,8 @@ hupometer preview
 Dann im Browser `http://<IP-des-Pi>:8080/` öffnen. Die Vorschau zeigt das
 Live-Bild mit allen Einblendungen:
 
+![Vorschau an einer synthetischen Testszene: vier geklickte Punkte, rechts die Knöpfe für die Standortdatei](bilder/vorschau.png)
+
 | Farbe | Bedeutung |
 |---|---|
 | gelb | Auswertebereich, Referenzpunkte P1–P4 |

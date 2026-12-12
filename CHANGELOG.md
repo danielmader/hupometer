@@ -38,6 +38,8 @@ Alle wichtigen Änderungen an diesem Projekt. Format nach
 
 ### Geändert
 
+- Screenshots der Vorschau und der Kalibrierung (Eingabe, Abspieler,
+  Bericht) in `docs/`, alle an einer synthetischen Testszene.
 - Vorschau und Kalibrierung zeigen das Bild höchstens 640 px breit statt
   bis zu 960 bzw. 800 px.
 - Beschriftungen im Bild stehen auf einem abgedunkelten Feld und bleiben
