@@ -483,6 +483,27 @@ def test_by_night_the_lights_count_and_the_model_rests(tmp_path, monkeypatch):
     assert net.calls - at_start == 10
 
 
+def test_the_preview_says_it_learns_while_the_model_waits_for_the_warmup(tmp_path, monkeypatch):
+    import threading
+
+    import cv2
+
+    from hupometer.video import overlay
+    from hupometer.video.pipeline import VideoPipeline
+    from hupometer.video.source import Frame
+
+    monkeypatch.setattr(cv2.dnn, "readNetFromONNX", lambda _path: CountingNet())
+    config = model_config(tmp_path, night={"mode": "off"}, max_fps=0.0, detector={**QUICK_WARMUP, "warmup_frames": 5})
+    pipe = VideoPipeline(config.video, lambda _ev: None, threading.Event(), source=object())
+    assert pipe.model is not None
+    image = np.full((240, 320, 3), 90, np.uint8)
+    pipe.process_frame(Frame(image, 0.0))
+    texts = []
+    monkeypatch.setattr(overlay._Canvas, "text", lambda _self, text, _org, _color=None: texts.append(text))
+    overlay.draw_overlay(image.copy(), [], pipe)
+    assert any("lerne Hintergrund" in t for t in texts)
+
+
 def test_with_the_model_only_night_images_are_replayed_with_other_background_models(tmp_path, monkeypatch):
     from hupometer.calibrate.replay import Dataset, FrameData
     from hupometer.calibrate.session import CalibrationSession
@@ -691,6 +712,22 @@ def test_model_download_reports_an_unreadable_model_file(tmp_path, capsys):
     finally:
         target.chmod(0o644)
     assert "Fehler" in capsys.readouterr().err
+
+
+def test_model_download_only_hints_when_the_site_file_cannot_take_the_path(tmp_path, monkeypatch, capsys):
+    from hupometer import cli
+    from hupometer.tools import site_file
+
+    def unreadable(*_args):
+        raise ValueError("Wert in der Standortdatei endet nicht")
+
+    fake_download(monkeypatch)
+    monkeypatch.setattr(site_file, "set_value", unreadable)
+    site = tmp_path / "standort.toml"
+    site.write_text("", encoding="utf-8")
+    target = tmp_path / "x.onnx"
+    assert cli.main(["-c", str(site), "model-download", "--to", str(target)]) == 0
+    assert "Konnte den Pfad nicht eintragen" in capsys.readouterr().out
 
 
 def test_model_download_reports_a_broken_connection(tmp_path, monkeypatch, capsys):

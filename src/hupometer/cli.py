@@ -229,7 +229,7 @@ def cmd_model_download(args: argparse.Namespace, cfg: Config, path: Optional[Pat
         return 0
     try:
         write_value(path, "video.model", "path", str(target))
-    except (OSError, ConfigError) as exc:
+    except (OSError, ValueError) as exc:  # ValueError schließt ConfigError ein
         print(f"Konnte den Pfad nicht eintragen ({exc}); in {path} eintragen: {line}")
         return 0
     print(f"In {path} eingetragen: {line}")

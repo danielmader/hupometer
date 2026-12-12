@@ -11,7 +11,6 @@ from __future__ import annotations
 import hashlib
 import logging
 import os
-import urllib.request
 from pathlib import Path
 
 import numpy as np
@@ -133,6 +132,8 @@ def matches(path: Path, sha256: str) -> bool:
 
 def download(url: str, sha256: str, target: Path) -> None:
     """Lädt die Modelldatei und legt sie nur ab, wenn die Prüfsumme stimmt."""
+    import urllib.request  # erst hier: zieht ssl und http nach, das braucht nur der Download
+
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.with_name(f".{target.name}.neu")
     digest = hashlib.sha256()

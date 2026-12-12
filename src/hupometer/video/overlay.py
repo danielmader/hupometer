@@ -116,8 +116,7 @@ def draw_overlay(image: np.ndarray, detections: list[Detection], pipeline) -> np
     info = f"{pipeline.fps:4.1f} fps"
     if counter is not None and counter.night_mode:
         info += "  Nacht"
-    night = counter is not None and counter.night_mode
-    if pipeline.detector.warming_up and (pipeline.model is None or night):
+    if pipeline.detector.warming_up:  # auch das Modell wartet die Lernphase ab
         info += "  lerne Hintergrund ..."
     if counter is not None:
         info += "  |  " + "   ".join(f"{k}: {v}" for k, v in counter.totals.items())

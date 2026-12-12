@@ -63,7 +63,9 @@ als `video.max_fps` erlaubt, warnt `hupometer check`, und die Bildrate sinkt.
    Prüfsumme und Zeit je Bild.
 
 Fehlt die Datei, startet hupometer nicht und nennt den Befehl
-`hupometer model-download`.
+`hupometer model-download`. Nur `hupometer preview` läuft weiter, meldet
+den Fehler und versucht es alle 5 Sekunden erneut: Du kannst das Modell
+dann in einem zweiten Terminal laden.
 
 ## Einstellungen
 
