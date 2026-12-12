@@ -104,6 +104,9 @@ def _refuse(handler: BaseHTTPRequestHandler, status: HTTPStatus, text: str) -> N
     handler.wfile.write(body)
 
 
+RESOLV_CONF = Path("/etc/resolv.conf")
+
+
 def search_domains(resolv_conf: str) -> list[str]:
     """Domänen aus ``search`` und ``domain`` einer ``/etc/resolv.conf``, z. B.
     ``fritz.box``, die der Router per DHCP setzt."""
@@ -123,7 +126,7 @@ def own_names() -> frozenset[str]:
     Namen im Heimnetz ergeben erst die Suchdomänen."""
     me = socket.gethostname().lower()
     try:
-        domains = search_domains(Path("/etc/resolv.conf").read_text("utf-8", errors="replace"))
+        domains = search_domains(RESOLV_CONF.read_text("utf-8", errors="replace"))
     except OSError:
         domains = []
     return frozenset({"localhost", me, me + ".local", socket.getfqdn().lower(), *(f"{me}.{d}" for d in domains)})

@@ -211,13 +211,17 @@ def test_pages_refuse_foreign_host_names(tmp_path):
         preview.shutdown()
 
 
-def test_host_check_accepts_the_names_of_this_computer_and_refuses_others(monkeypatch):
+def test_host_check_accepts_the_names_of_this_computer_and_refuses_others(monkeypatch, tmp_path):
     from types import SimpleNamespace
 
     from hupometer.tools import preview_server
 
+    # wie auf einem Pi mit "127.0.1.1 raspberrypi" in /etc/hosts: getfqdn kennt nur den kurzen Namen
     monkeypatch.setattr(preview_server.socket, "gethostname", lambda: "raspberrypi")
-    monkeypatch.setattr(preview_server.socket, "getfqdn", lambda: "raspberrypi.fritz.box")
+    monkeypatch.setattr(preview_server.socket, "getfqdn", lambda: "raspberrypi")
+    resolv = tmp_path / "resolv.conf"
+    resolv.write_text("nameserver 192.168.178.1\nsearch fritz.box\n", "utf-8")
+    monkeypatch.setattr(preview_server, "RESOLV_CONF", resolv)
     monkeypatch.setattr(preview_server, "_refuse", lambda *_args: None)
 
     def allowed(host):

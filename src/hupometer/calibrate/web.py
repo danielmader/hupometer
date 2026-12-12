@@ -372,7 +372,8 @@ function leaveReview(){
   if(url){URL.revokeObjectURL(url);url=null;}}
 // Nach der Eingabe (auch nach Strg+C ohne Abspieler): nur noch Summen und Bericht
 function endInput(){
-  ['grid','undo','finish','analyse','hint','lasthead','last'].forEach(id=>{$(id).hidden=true;});}
+  $('stream').removeAttribute('src');
+  ['live','grid','undo','finish','analyse','hint','lasthead','last'].forEach(id=>{$(id).hidden=true;});}
 $('undo').onclick=()=>{if(review)del(vt);else post('/undo').then(()=>poll(false));};
 $('finish').onclick=()=>{if(confirm('Aufnahme beenden? Danach lassen sich Eingaben im Abspieler nachtragen.'))post('/finish').then(()=>poll(false));};
 $('analyse').onclick=()=>{if(confirm('Jetzt auswerten? Danach sind die Bilder gelöscht.'))post('/analyse').then(()=>poll(false));};
