@@ -10,7 +10,7 @@ Stand: 2026-12-12
 - README aufgeteilt: Überblick im README, Anleitungen in `docs/`.
 - Lizenz (MIT), CHANGELOG, CI (ruff, pytest mit aktuellen Versionen und mit
   den Bookworm-Versionen), `uv.lock`.
-- 182 Tests laufen am PC grün, mit Python 3.13 und mit Python 3.11,
+- 184 Tests laufen am PC grün, mit Python 3.13 und mit Python 3.11,
   numpy 1.24.0, OpenCV 4.6.0.
 - Auf GitHub als öffentliches Repo `danielmader/hupometer` (Daniel hat es am
   2026-12-12 veröffentlicht). Bis 0.2.0 Arbeit direkt auf `main`; seit
@@ -102,7 +102,9 @@ Stand: 2026-12-12
   mit Daniels Foto: In der Szene mit 3 Autos, einem gelben Fußgänger und
   einem Schatten zählte die Bewegungserkennung 4 (den Fußgänger mit), das
   Modell 3. Die Zellen für Webcam und Mikrofon sind aus dem alten Notebook
-  übernommen und in der neuen Fassung nicht ausgeführt.
+  übernommen und in der neuen Fassung nicht ausgeführt. Ausgaben hält der
+  Git-Filter `ohne-ausgaben` aus den Commits (`notebooks/ohne_ausgaben.py`);
+  in Daniels Klon ist er eingerichtet (2026-12-12).
 - 15-Minuten-Auswertung als Video: `TrafficCounting/aufnahmen/auswertung-2026-12-11-2028.mp4`
   (Werkzeug außerhalb des Repos; 53 Zählungen, Stichprobe stimmig).
 

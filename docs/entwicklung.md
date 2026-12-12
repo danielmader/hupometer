@@ -21,9 +21,19 @@ uv sync --extra opencv --group notebook
 Foto, Bewegungserkennung und Erkennungsmodell an synthetischen Szenen, Webcam,
 Hupenerkennung, Statistik. Eigene Werte (Kamera, Mikrofon, Foto, Pfad des
 Modells) stehen in `notebooks/lokal.toml`, die nicht ins Repo kommt; das
-Notebook beschreibt sie. Vor einem Commit in VS Code *Clear All Outputs*:
-Ausgaben können Kamerabilder enthalten, und `tests/test_notebooks.py` lehnt
-sie ab.
+Notebook beschreibt sie.
+
+Ausgaben eines Notebooks können Kamerabilder enthalten und gehören nicht ins
+Repo. Ein Git-Filter nimmt sie beim Commit heraus; die Datei behält sie.
+Einmal je Klon einrichten:
+
+```bash
+git config filter.ohne-ausgaben.clean "python3 notebooks/ohne_ausgaben.py"
+git config filter.ohne-ausgaben.required true
+```
+
+Ohne Filter vor jedem Commit in VS Code *Clear All Outputs*.
+`tests/test_notebooks.py` lehnt ein Notebook mit Ausgaben ab.
 
 ## Offline-Abstimmung mit Aufnahmen
 
