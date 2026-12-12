@@ -34,6 +34,8 @@ def dump(nb: dict) -> str:
 if __name__ == "__main__":
     try:
         nb = json.loads(sys.stdin.buffer.read().decode("utf-8"))
-    except ValueError as exc:  # auch UnicodeDecodeError, z. B. bei Konfliktmarken
+        if not isinstance(nb, dict):
+            raise ValueError("kein JSON-Objekt")
+    except ValueError as exc:  # auch UnicodeDecodeError und Konfliktmarken
         sys.exit(f"ohne_ausgaben: kein gültiges Notebook ({exc})")
     sys.stdout.buffer.write(dump(strip(nb)).encode("utf-8"))

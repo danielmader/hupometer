@@ -20,17 +20,23 @@ def git_env() -> dict[str, str]:
     return env | {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
 
 
-def committed() -> dict[str, str]:
+def committed(root: Path = REPO) -> dict[str, str]:
     """Notebooks, wie sie in den nächsten Commit kämen (Index), sonst die Dateien.
-    Mit eingerichtetem Filter behält die Datei ihre Ausgaben, der Index nicht."""
+    Mit eingerichtetem Filter behält die Datei ihre Ausgaben, der Index nicht.
+    Nur lesend, daher in der Umgebung des Aufrufers (in einem Hook mit dessen Index)."""
 
     def run(*args: str) -> subprocess.CompletedProcess:
-        return subprocess.run(["git", *args], cwd=REPO, env=git_env(), capture_output=True, text=True)
+        return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, encoding="utf-8")
 
-    listed = run("ls-files", "--", "*.ipynb") if shutil.which("git") else None
+    listed = run("ls-files", "-z", "--", "*.ipynb") if shutil.which("git") else None
     if listed is None or listed.returncode != 0:
-        return {str(p.relative_to(REPO)): p.read_text("utf-8") for p in notebooks(REPO)}
-    return {name: run("show", f":{name}").stdout for name in listed.stdout.split()}
+        return {str(p.relative_to(root)): p.read_text("utf-8") for p in notebooks(root)}
+    found = {}
+    for name in dict.fromkeys(n for n in listed.stdout.split("\0") if n):  # bei Konflikten mehrfach gelistet
+        shown = run("show", f":{name}")
+        assert shown.returncode == 0, f"{name} nicht im Index lesbar (Konflikt?): {shown.stderr.strip()}"
+        found[name] = shown.stdout
+    return found
 
 
 def load_filter():
@@ -134,7 +140,17 @@ def test_a_commit_takes_the_notebook_without_outputs(tmp_path):
     assert leftovers(json.loads((tmp_path / "notebooks" / "x.ipynb").read_text("utf-8"))) != []  # Datei bleibt
 
 
-def test_the_filter_names_a_broken_notebook_in_one_line():
-    done = subprocess.run(["python3", str(FILTER)], input="<<<<<<< HEAD\n", capture_output=True, text=True)
+@pytest.mark.parametrize("text", ["<<<<<<< HEAD\n", "[]"])
+def test_the_filter_names_a_broken_notebook_in_one_line(text):
+    done = subprocess.run(["python3", str(FILTER)], input=text, capture_output=True, text=True)
     assert done.returncode == 1
     assert "Traceback" not in done.stderr and "kein gültiges Notebook" in done.stderr
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="ohne git")
+def test_notebooks_with_umlauts_and_spaces_are_read_from_the_index(tmp_path):
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, env=git_env(), check=True)
+    for name in ("Zählung.ipynb", "a b.ipynb"):
+        (tmp_path / name).write_text('{"cells": []}\n', "utf-8")
+    subprocess.run(["git", "add", "."], cwd=tmp_path, env=git_env(), check=True)
+    assert committed(tmp_path) == {"Zählung.ipynb": '{"cells": []}\n', "a b.ipynb": '{"cells": []}\n'}
