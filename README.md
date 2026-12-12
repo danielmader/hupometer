@@ -41,6 +41,9 @@ entstehen oder dauerhaft gespeichert werden:
 - Bilder werden direkt auf 320 px Breite verkleinert, im Arbeitsspeicher
   analysiert und sofort verworfen. Kennzeichen und Gesichter sind bei dieser
   Auflösung nicht lesbar.
+- Gehwege, Eingänge und Fenster lassen sich ganz abschneiden
+  (`[video.crop]`): Diese Bereiche werden nie verarbeitet, nie angezeigt und
+  nie gepuffert ([Zuschnitt](docs/justage.md#zuschnitt)).
 - Ton wird nur blockweise (128 ms) als Spektrum ausgewertet; die Samples
   werden nie gespeichert. Gespeichert werden nur Anzahl, Dauer, Spitzenpegel
   und Grundton.

@@ -19,6 +19,7 @@ from ..config import VideoConfig
 from ..events import VehicleEvent
 from ..video.counter import VehicleCounter
 from ..video.detector import Detection, MotionDetector, blobs
+from ..video.geometry import in_view
 from ..video.night import LightDetector, Spot, spots
 from ..video.tracker import Track
 from .labels import Count
@@ -115,6 +116,7 @@ def simulate(frames: Sequence[FrameData], cfg: VideoConfig, size: Optional[tuple
     mitgeschriebenen Schwellen sein."""
     if size is None:
         return []
+    cfg = in_view(cfg)
     w, h = size
     counter = _Counter(cfg, w, h, wall_clock=lambda t: t)
     geometry = MotionDetector(cfg.detector, cfg.roi.polygon)

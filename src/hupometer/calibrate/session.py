@@ -24,6 +24,7 @@ import numpy as np
 from ..config import Config, ConfigError
 from ..events import VehicleEvent
 from ..video.detector import Detection
+from ..video.geometry import in_view
 from ..video.night import Spot
 from ..video.pipeline import VideoPipeline
 from ..video.source import Frame, VideoSource
@@ -271,6 +272,8 @@ class CalibrationSession:
                 "video.max_fps": 0.0,
             },
         ).video
+        # die gepufferten Bilder sind schon zugeschnitten
+        cfg = in_view(cfg)
         rec = Recorder(cfg, self.recorder.levels)
         pipe = VideoPipeline(cfg, lambda _ev: None, threading.Event(), source=BufferSource(self.buffer), frame_hook=rec)
         pipe.run()
@@ -507,6 +510,7 @@ def check_joint(configs: Sequence[Config], datasets: Sequence[Dataset]) -> None:
             ("Zähllinie (video.counting.line)", v.counting.line, first.counting.line),
             ("Drehung (video.rotate)", v.rotate, first.rotate),
             ("Spiegelung", (v.flip_horizontal, v.flip_vertical), (first.flip_horizontal, first.flip_vertical)),
+            ("Zuschnitt (video.crop)", v.crop, first.crop),
         ):
             if a != b:
                 raise ValueError(f"{what} unterscheidet sich zwischen den Sitzungen")

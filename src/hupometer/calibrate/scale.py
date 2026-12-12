@@ -21,7 +21,7 @@ import numpy as np
 
 from ..config import Config
 from ..video.counter import VehicleCounter
-from ..video.geometry import GroundPlane, to_pixels
+from ..video.geometry import GroundPlane, full_points, in_view, to_pixels
 from .labels import Matching, Pair
 from .tune import with_changes
 
@@ -95,7 +95,7 @@ def _cars(config: Config, matching: Matching, ground: Optional[GroundPlane]) -> 
 
 
 def _ground(config: Config, size: tuple[int, int]) -> Optional[GroundPlane]:
-    sp = config.video.speed
+    sp = in_view(config.video).speed
     if not sp.enabled:
         return None
     w, h = size
@@ -150,7 +150,7 @@ def _rough(config: Config, cars: Sequence[_CarSample], size: tuple[int, int]) ->
         a, b = median, 0.0
 
     slope = float(np.median([c.slope for c in cars]))
-    line = to_pixels(config.video.counting.line, w, h)
+    line = to_pixels(in_view(config.video).counting.line, w, h)
     xc = float(np.mean(line[:, 0]))
     room = 0.8 * min(xc, w - xc)
 
@@ -170,14 +170,16 @@ def _rough(config: Config, cars: Sequence[_CarSample], size: tuple[int, int]) ->
         )
 
     def point(x: float, y_mid: float) -> list[float]:
-        return [round(x / w, 3), round((y_mid + slope * (x - xc)) / h, 3)]
+        return [x / w, (y_mid + slope * (x - xc)) / h]
 
-    image = [
+    # die Konfiguration bezieht sich auf das ganze Kamerabild
+    corners = [
         point(xc - half_near, y_hi),
         point(xc + half_near, y_hi),
         point(xc + half_far, y_lo),
         point(xc - half_far, y_lo),
     ]
+    image = [[round(x, 3), round(y, 3)] for x, y in full_points(corners, config.video.crop)]
     width_m = 3.0  # quer zur Fahrbahn; beeinflusst das Tempo entlang der Fahrbahn nicht
     world = [[0.0, 0.0], [round(length_m, 2), 0.0], [round(length_m, 2), width_m], [0.0, width_m]]
     return Suggestion(
@@ -225,7 +227,9 @@ def suggest_classes(config: Config, matching: Matching, size: Optional[tuple[int
     if size is None:
         return None
     mode = "length_m" if config.video.speed.enabled else "area_px"
-    measure = VehicleCounter(with_changes(config, {"video.classify.mode": mode}).video, *size, wall_clock=float)
+    measure = VehicleCounter(
+        in_view(with_changes(config, {"video.classify.mode": mode}).video), *size, wall_clock=float
+    )
     sizes: dict[str, list[float]] = {"zweirad": [], "pkw": [], "lkw_bus": []}
     for p in matching.pairs:
         if not p.count.night and p.count.track is not None:

@@ -10,7 +10,7 @@ Stand: 2026-12-11
 - README aufgeteilt: Überblick im README, Anleitungen in `docs/`.
 - Lizenz (MIT), CHANGELOG, CI (ruff, pytest mit aktuellen Versionen und mit
   den Bookworm-Versionen), `uv.lock`.
-- 101 Tests laufen am PC grün, mit Python 3.13 und mit Python 3.11,
+- 107 Tests laufen am PC grün, mit Python 3.13 und mit Python 3.11,
   numpy 1.24.0, OpenCV 4.6.0.
 - Auf GitHub als privates Repo `danielmader/hupometer`, Arbeit direkt auf
   `main` (Daniel, 2026-12-11: vorerst kein `testing`).
@@ -35,6 +35,13 @@ Stand: 2026-12-11
   gesamt. Tag und Nacht zusammen nur an synthetischen Szenen geprüft; an
   echten Rohdaten nur Nachtsitzungen (19:28 und 20:28), weil es noch keine
   Tagaufnahme gibt.
+- Zuschnitt `[video.crop]` (Daniel, 2026-12-12: Balken je Seite in der
+  Konfiguration, Koordinaten bleiben aufs ganze Kamerabild bezogen). Am PC
+  braucht ein Bild mit 40 % Zuschnitt 2,0 statt 3,2 ms für Verkleinern und
+  Hintergrundmodell.
+- Erster Test mit der DICOTA am PC (2026-12-12, Tag, Standortdatei
+  `TrafficCounting/standort-test.toml`): 15 min Kalibrierung lief, aber ohne
+  Eingaben; hupometer zählte 63 nach rechts, 50 nach links.
 - Doppelzählung in Gegenrichtung behoben (Nachtaufnahme 20:28, 83 s und
   183 s): Der Mittelpunkt einer Spur sprang zwischen einem Licht und der
   ganzen Lichtgruppe zurück über die Zähllinie. Jetzt zählt die erste

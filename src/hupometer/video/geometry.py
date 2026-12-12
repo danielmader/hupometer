@@ -7,10 +7,41 @@ ohne Kamera testbar ist.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
-from typing import Optional
+from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING, Optional
 
 import numpy as np
+
+if TYPE_CHECKING:
+    from ..config import CropConfig, VideoConfig
+
+
+def view_points(points: Sequence[Sequence[float]], crop: CropConfig) -> list[list[float]]:
+    """Normierte Punkte des ganzen Kamerabilds → normierte Punkte des
+    zugeschnittenen Bildes (können außerhalb von 0…1 liegen)."""
+    w, h = 1.0 - crop.left - crop.right, 1.0 - crop.top - crop.bottom
+    return [[(x - crop.left) / w, (y - crop.top) / h] for x, y in points]
+
+
+def full_points(points: Sequence[Sequence[float]], crop: CropConfig) -> list[list[float]]:
+    """Umkehrung von ``view_points``."""
+    w, h = 1.0 - crop.left - crop.right, 1.0 - crop.top - crop.bottom
+    return [[crop.left + x * w, crop.top + y * h] for x, y in points]
+
+
+def in_view(cfg: VideoConfig) -> VideoConfig:
+    """Konfiguration für das zugeschnittene Bild: Koordinaten umgerechnet,
+    Zuschnitt auf null. Zweimal angewendet ändert sie nichts mehr."""
+    c = cfg.crop
+    if not (c.top or c.bottom or c.left or c.right):
+        return cfg
+    return replace(
+        cfg,
+        crop=replace(c, top=0.0, bottom=0.0, left=0.0, right=0.0),
+        roi=replace(cfg.roi, polygon=view_points(cfg.roi.polygon, c)),
+        counting=replace(cfg.counting, line=view_points(cfg.counting.line, c)),
+        speed=replace(cfg.speed, image_points=view_points(cfg.speed.image_points, c)),
+    )
 
 
 def to_pixels(points: Sequence[Sequence[float]], width: int, height: int) -> np.ndarray:

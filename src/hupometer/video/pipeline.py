@@ -18,6 +18,7 @@ from ..config import VideoConfig
 from ..events import OperationTick
 from .counter import VehicleCounter
 from .detector import Detection, MotionDetector, Preprocessor
+from .geometry import in_view
 from .night import LightDetector, NightSwitch
 from .source import Frame, VideoSource, VideoSourceError, create_source
 
@@ -42,14 +43,15 @@ class VideoPipeline:
         frame_hook: Optional[FrameHook] = None,
         pace_files: bool = False,
     ):
-        self.cfg = cfg
+        # Ab dem Zuschnitt rechnet alles im zugeschnittenen Bild
+        self.cfg = in_view(cfg)
         self.sink = sink
         self.stop = stop
         self.source = source or create_source(cfg)
         self.frame_hook = frame_hook
         self.pace_files = pace_files  # Videodateien in Echtzeit abspielen (Vorschau)
         self.pre = Preprocessor(cfg)
-        self.detector = MotionDetector(cfg.detector, cfg.roi.polygon)
+        self.detector = MotionDetector(self.cfg.detector, self.cfg.roi.polygon)
         self.night = NightSwitch(cfg.night)
         self.lights = LightDetector(cfg.night)
         self.counter: Optional[VehicleCounter] = None

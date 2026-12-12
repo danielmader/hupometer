@@ -79,6 +79,20 @@ max_fps = 12
 reconnect_delay_s = 5.0
 
 
+[video.crop]
+# Zuschnitt: Anteil des Kamerabilds (nach dem Drehen), der oben, unten,
+# links und rechts abgeschnitten wird, z. B. top = 0.2 für 20 %. Was
+# abgeschnitten ist, wird nie verarbeitet, nie angezeigt und nie gepuffert
+# (Gehwege, Hauseingänge, Fenster). Oben + unten und links + rechts je
+# höchstens 0.9. Alle Koordinaten (Auswertebereich, Zähllinie,
+# Tempo-Punkte) beziehen sich weiter auf das ganze Kamerabild. Links und
+# rechts abschneiden vergrößert das Bild in der Verarbeitung: Die *_px-Werte
+# beziehen sich auf das zugeschnittene Bild in Verarbeitungsauflösung.
+top = 0.0
+bottom = 0.0
+left = 0.0
+right = 0.0
+
 [video.roi]
 # Auswertebereich als Polygon aus normierten Punkten [[x, y], …].
 # Leer = ganzes Bild. Alles außerhalb wird ignoriert (Gehweg, Bäume, Himmel).

@@ -85,11 +85,35 @@ Kamera grob ausrichten, bis die Fahrbahn das Bild füllt (siehe
 seitenverkehrt, korrigierst du das mit `rotate`, `flip_horizontal` und
 `flip_vertical`. Das musst du **vor** allen Klick-Koordinaten erledigen.
 
+### Zuschnitt
+
+Bereiche, die hupometer nie sehen soll (Gehwege, Hauseingänge, Fenster,
+Schaufenster), schneidest du ab, als Anteil des Kamerabilds je Seite:
+
+```toml
+[video.crop]
+top = 0.25     # oberes Viertel weg
+bottom = 0.15
+left = 0.0
+right = 0.0
+```
+
+Was abgeschnitten ist, wird nie verarbeitet, nie in der Vorschau gezeigt
+und nie im Bildpuffer der Kalibrierung gehalten. Oben und unten abschneiden
+spart außerdem Rechenzeit, weil weniger Bildzeilen bleiben. Auswertebereich,
+Zähllinie und Tempo-Punkte beziehen sich weiter auf das ganze Kamerabild;
+auch die Klickwerte der Vorschau rechnet hupometer dorthin um. Nach einer
+Änderung des Zuschnitts die Vorschauseite neu laden. Links und rechts
+abschneiden vergrößert das Bild in der Verarbeitung; dann passen die
+`*_px`-Werte (etwa `min_area_px`) nicht mehr und gehören neu kalibriert.
+
 ### Auswertebereich
 
 Klicke ein Polygon um die Fahrbahn (≥ 3 Punkte). Gehwege, Hauseinfahrten,
 Bäume und Himmel lässt du weg. Der Bereich sollte etwas über die Fahrbahn hinaus
-gehen, damit Fahrzeugdächer drin bleiben.
+gehen, damit Fahrzeugdächer drin bleiben. Tempo und Größe misst hupometer nur,
+solange die Unterkante eines Fahrzeugs ganz im Bereich liegt; der untere Rand
+braucht deshalb etwas Abstand zur nahen Fahrspur.
 
 ```toml
 [video.roi]

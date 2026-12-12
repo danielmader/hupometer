@@ -29,7 +29,7 @@ from urllib.parse import parse_qs, urlparse
 
 import numpy as np
 
-from ..config import Config, ConfigError
+from ..config import Config, ConfigError, CropConfig
 from ..events import VehicleEvent
 from ..video.detector import Detection
 from ..video.overlay import draw_overlay
@@ -76,7 +76,16 @@ def encode_jpeg(img: np.ndarray, quality: int = 80) -> bytes:
     return buf.tobytes() if ok else b""
 
 
-def make_handler(store: FrameStore, info: Callable[[], dict[str, str]]) -> type[BaseHTTPRequestHandler]:
+def page(info: dict[str, str], crop: Optional[CropConfig]) -> str:
+    """Seite der Vorschau. ``crop`` rechnet Klicks ins ganze Kamerabild um."""
+    c = crop or CropConfig(0.0, 0.0, 0.0, 0.0)
+    js = f"const CROP={{top:{c.top},bottom:{c.bottom},left:{c.left},right:{c.right}}};"
+    return PAGE.replace("__INFO__", _info_html(info)).replace("__CROP__", js)
+
+
+def make_handler(
+    store: FrameStore, info: Callable[[], dict[str, str]], crop: Callable[[], Optional[CropConfig]] = lambda: None
+) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, fmt: str, *args: object) -> None:  # leiser
             log.debug("HTTP %s", fmt % args)
@@ -85,7 +94,7 @@ def make_handler(store: FrameStore, info: Callable[[], dict[str, str]]) -> type[
             url = urlparse(self.path)
             view = parse_qs(url.query).get("view", ["overlay"])[0]
             if url.path == "/":
-                body = PAGE.replace("__INFO__", _info_html(info())).encode()
+                body = page(info(), crop()).encode()
                 self._send(HTTPStatus.OK, "text/html; charset=utf-8", body)
             elif url.path == "/frame.jpg":
                 _, frames = store.wait_next(-1, timeout=0.1)
@@ -155,6 +164,9 @@ class Preview:
         self.cfg: Optional[Config] = None
         self._last_frame_time = 0.0
 
+    def _crop(self) -> Optional[CropConfig]:
+        return self.cfg.video.crop if self.cfg is not None else None
+
     def _info(self) -> dict[str, str]:
         c = self.cfg
         if c is None:
@@ -195,7 +207,7 @@ class Preview:
             return 0.0
 
     def run(self) -> None:
-        server = ThreadingHTTPServer((self.host, self.port), make_handler(self.store, self._info))
+        server = ThreadingHTTPServer((self.host, self.port), make_handler(self.store, self._info, self._crop))
         server.daemon_threads = True
         threading.Thread(target=server.serve_forever, name="http", daemon=True).start()
         shown_host = self.host if self.host not in ("0.0.0.0", "") else "<IP-des-Pi>"
@@ -280,7 +292,9 @@ PAGE = r"""<!DOCTYPE html>
    <button id="freeze">Standbild</button>
   </div>
   <p class="hint">Ins Bild klicken, um Punkte zu sammeln. Die Werte sind normiert
-  (0…1) und können direkt in die Standortdatei kopiert werden:<br>
+  (0…1) und beziehen sich auf das ganze Kamerabild, auch wenn es zugeschnitten
+  ist (nach einer Änderung von <code>[video.crop]</code> die Seite neu laden).
+  Sie können direkt in die Standortdatei kopiert werden:<br>
   Auswertebereich ≥ 3 Punkte · Zähllinie 2 Punkte · Referenzpunkte genau 4
   (gleiche Reihenfolge wie <code>world_points</code>).</p>
   <textarea id="out" readonly></textarea>
@@ -298,8 +312,11 @@ PAGE = r"""<!DOCTYPE html>
 </div>
 <script>
 const img=document.getElementById('img'),cv=document.getElementById('cv'),out=document.getElementById('out');
+__CROP__
 let pts=[],view='overlay',frozen=false;
-function fmt(){out.value='['+pts.map(p=>'['+p[0].toFixed(3)+', '+p[1].toFixed(3)+']').join(', ')+']';draw();}
+// pts: Klicks im angezeigten (zugeschnittenen) Bild; ausgegeben fürs ganze Kamerabild
+function full(p){return [CROP.left+p[0]*(1-CROP.left-CROP.right),CROP.top+p[1]*(1-CROP.top-CROP.bottom)];}
+function fmt(){out.value='['+pts.map(full).map(p=>'['+p[0].toFixed(3)+', '+p[1].toFixed(3)+']').join(', ')+']';draw();}
 function draw(){cv.width=img.clientWidth;cv.height=img.clientHeight;const c=cv.getContext('2d');
  c.strokeStyle='#0ff';c.fillStyle='#0ff';c.lineWidth=2;c.font='13px sans-serif';
  if(pts.length>1){c.beginPath();pts.forEach((p,i)=>{const x=p[0]*cv.width,y=p[1]*cv.height;i?c.lineTo(x,y):c.moveTo(x,y)});

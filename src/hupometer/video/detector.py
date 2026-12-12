@@ -38,7 +38,8 @@ class Detection:
 
 
 class Preprocessor:
-    """Drehen, Spiegeln, Verkleinern – liefert das Bild in Verarbeitungsauflösung."""
+    """Drehen, Spiegeln, Zuschneiden, Verkleinern – liefert das Bild in
+    Verarbeitungsauflösung."""
 
     def __init__(self, cfg: VideoConfig):
         self.cfg = cfg
@@ -61,6 +62,10 @@ class Preprocessor:
         elif c.flip_vertical:
             image = cv2.flip(image, 0)
         h, w = image.shape[:2]
+        k = c.crop
+        if k.top or k.bottom or k.left or k.right:
+            image = image[round(k.top * h) : h - round(k.bottom * h), round(k.left * w) : w - round(k.right * w)]
+            h, w = image.shape[:2]
         if w != c.process_width:
             new_h = max(1, round(h * c.process_width / w))
             image = cv2.resize(image, (c.process_width, new_h), interpolation=cv2.INTER_AREA)

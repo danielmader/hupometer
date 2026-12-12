@@ -55,6 +55,16 @@ class LoggingConfig:
 
 
 @dataclass(frozen=True)
+class CropConfig:
+    """Anteile des Kamerabilds, die gleich nach dem Drehen abgeschnitten werden."""
+
+    top: float
+    bottom: float
+    left: float
+    right: float
+
+
+@dataclass(frozen=True)
 class RoiConfig:
     polygon: list[Point]
 
@@ -136,6 +146,7 @@ class VideoConfig:
     rotate: int
     flip_horizontal: bool
     flip_vertical: bool
+    crop: CropConfig
     process_width: int
     max_fps: float
     reconnect_delay_s: float
@@ -347,6 +358,11 @@ def validate(cfg: Config) -> None:
     _check(v.backend in {"opencv", "picamera2"}, "video.backend muss 'opencv' oder 'picamera2' sein")
     _check(v.rotate in {0, 90, 180, 270}, "video.rotate muss 0, 90, 180 oder 270 sein")
     _check(v.process_width >= 80, "video.process_width muss >= 80 sein")
+    c = v.crop
+    _check(
+        min(c.top, c.bottom, c.left, c.right) >= 0 and c.top + c.bottom <= 0.9 and c.left + c.right <= 0.9,
+        "video.crop: Anteile müssen >= 0 sein, und oben + unten wie links + rechts höchstens 0.9",
+    )
     _check(v.max_fps >= 0, "video.max_fps muss >= 0 sein")
     _check(len(v.fourcc) in {0, 4}, "video.fourcc muss leer oder 4 Zeichen lang sein (z. B. 'YUYV')")
     if v.roi.polygon:

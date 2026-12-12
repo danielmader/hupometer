@@ -83,13 +83,17 @@ class Checker:
             print(f"{WARN} Geschwindigkeitsmessung deaktiviert (video.speed.enabled = false)")
             return
         try:
-            from ..video.geometry import GroundPlane, to_pixels
+            from ..video.geometry import GroundPlane, in_view, to_pixels
 
+            c = v.crop
             w = v.process_width
-            h = round(w * v.capture_height / v.capture_width)
-            gp = GroundPlane(to_pixels(v.speed.image_points, w, h), np.asarray(v.speed.world_points), v.speed.road_axis)
+            h = round(w * v.capture_height * (1 - c.top - c.bottom) / (v.capture_width * (1 - c.left - c.right)))
+            view = in_view(v)
+            gp = GroundPlane(
+                to_pixels(view.speed.image_points, w, h), np.asarray(v.speed.world_points), v.speed.road_axis
+            )
             # Plausibilität: Pixel pro Meter in Fahrtrichtung an der Zähllinie
-            mid = to_pixels(v.counting.line, w, h).mean(axis=0)
+            mid = to_pixels(view.counting.line, w, h).mean(axis=0)
             s0 = gp.to_world(mid[None])[0]
             p1 = gp.to_image((s0 + gp.axis)[None])[0]
             ppm = float(np.linalg.norm(p1 - mid))

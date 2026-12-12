@@ -21,6 +21,11 @@ Alle wichtigen Änderungen an diesem Projekt. Format nach
   Arbeitsspeicher und werden danach gelöscht. Mit `--data` mehrfach
   wertet hupometer gespeicherte Sitzungen gemeinsam aus, etwa Tag und Nacht.
 
+- Zuschnitt `[video.crop]`: Oben, unten, links und rechts lässt sich ein
+  Anteil des Kamerabilds abschneiden. Diese Bereiche werden nie verarbeitet,
+  angezeigt oder gepuffert. Koordinaten beziehen sich weiter auf das ganze
+  Kamerabild, auch die Klickwerte der Vorschau.
+
 ### Geändert
 
 - Kameras unter `/dev/v4l/by-id/…` und anderen Pfaden unter `/dev/` öffnet
