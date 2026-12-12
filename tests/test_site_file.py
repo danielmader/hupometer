@@ -82,3 +82,26 @@ def test_preview_writes_only_on_request_of_its_own_page(tmp_path):
     finally:
         server.shutdown()
     assert calls == [("line", [[0.5, 0.2], [0.5, 0.9]])]
+
+
+def test_apply_refuses_empty_points_instead_of_clearing_the_value(tmp_path):
+    site = tmp_path / "standort.toml"
+    site.write_text(SITE, "utf-8")
+    with pytest.raises(ValueError, match="Punkte"):
+        apply_points(site, "roi", [])
+    assert site.read_text("utf-8") == SITE
+
+
+def test_speed_points_must_be_four_even_while_speed_is_off(tmp_path):
+    site = tmp_path / "standort.toml"
+    site.write_text(SITE, "utf-8")
+    with pytest.raises(ValueError, match="4"):
+        apply_points(site, "speed", [[0.1, 0.5], [0.9, 0.5]])
+    assert site.read_text("utf-8") == SITE
+
+
+def test_finds_a_key_after_a_value_with_bracketed_lines():
+    text = "[video.speed]\nworld_points = [\n  [0.0, 0.0],\n  [0.0, 6.0],\n]\nimage_points = []\n\n[site]\n"
+    out = set_value(text, "video.speed", "image_points", [[0.1, 0.2]])
+    assert out.count("image_points") == 1
+    assert "image_points = [[0.1, 0.2]]\n\n[site]" in out

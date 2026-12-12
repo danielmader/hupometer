@@ -16,6 +16,7 @@ halten kann.
 
 from __future__ import annotations
 
+import functools
 import ipaddress
 import json
 import logging
@@ -103,18 +104,26 @@ def _refuse(handler: BaseHTTPRequestHandler, status: HTTPStatus, text: str) -> N
     handler.wfile.write(body)
 
 
+@functools.cache
+def _own_names() -> frozenset[str]:
+    """Namen dieses Rechners; einmal ermittelt, weil ``getfqdn`` im Netz
+    nachfragen kann."""
+    me = socket.gethostname().lower()
+    return frozenset({"localhost", me, me + ".local", socket.getfqdn().lower()})
+
+
 def host_allowed(handler: BaseHTTPRequestHandler) -> bool:
-    """Nur Anfragen an eine IP-Adresse, ``localhost`` oder den Namen dieses
-    Rechners (auch mit ``.local``); sonst Fehlerantwort. Schützt gegen
+    """Nur Anfragen an eine IP-Adresse, ``localhost`` oder einen Namen dieses
+    Rechners (auch mit ``.local`` oder dem Namen im Heimnetz, z. B.
+    ``raspberrypi.fritz.box``); sonst Fehlerantwort. Schützt gegen
     DNS-Rebinding: Eine fremde Seite, deren Name auf den Pi zeigt, könnte
     sonst im Browser Bilder abrufen."""
     host = handler.headers.get("Host", "").strip().lower()
     if host.startswith("["):  # [IPv6]:Port
         name = host[1 : host.find("]")]
     else:
-        name = host.rsplit(":", 1)[0]
-    me = socket.gethostname().lower()
-    if not host or name in ("localhost", me, me + ".local"):
+        name = host.rsplit(":", 1)[0].rstrip(".")
+    if not host or name in _own_names():
         return True
     try:
         ipaddress.ip_address(name)

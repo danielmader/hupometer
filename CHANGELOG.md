@@ -40,7 +40,7 @@ Alle wichtigen Änderungen an diesem Projekt. Format nach
 
 - Vorschau und Kalibrierung zeigen das Bild höchstens 640 px breit statt
   bis zu 960 bzw. 800 px.
-  Beschriftungen im Bild stehen auf einem abgedunkelten Feld und bleiben
+- Beschriftungen im Bild stehen auf einem abgedunkelten Feld und bleiben
   innerhalb des Bildes.
 - Kalibrierung: Der Knopf „Fertig“ heißt jetzt „Aufnahme beenden“ und führt
   zum Abspieler. `Strg+C` wertet weiter sofort aus.

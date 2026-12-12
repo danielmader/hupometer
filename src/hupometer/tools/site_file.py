@@ -80,6 +80,20 @@ def _value_end(lines: list[str], start: int) -> tuple[int, str]:
     raise ValueError("Wert in der Standortdatei endet nicht")
 
 
+def _section_end(lines: list[str], start: int) -> int:
+    """Erste Zeile nach dem Abschnitt, der in ``lines[start]`` beginnt. Zeilen
+    eines Werts über mehrere Zeilen (z. B. ``[0.0, 6.0],``) zählen nicht als
+    neuer Abschnitt."""
+    i = start + 1
+    while i < len(lines):
+        if re.match(r"^\s*\[", lines[i]):
+            return i
+        if re.match(r"^\s*[A-Za-z0-9_.\-\"']+\s*=", lines[i]):
+            i = _value_end(lines, i)[0]
+        i += 1
+    return len(lines)
+
+
 def set_value(text: str, table: str, key: str, value: Any) -> str:
     """``text`` mit ``[table] key = value``; fehlt der Schlüssel, kommt er an
     den Anfang des Abschnitts, fehlt der Abschnitt, ans Ende der Datei."""
@@ -91,7 +105,7 @@ def set_value(text: str, table: str, key: str, value: Any) -> str:
     if start is None:
         body = text if not text or text.endswith(("\n", "\r\n")) else text + nl
         return body + nl.join(["", f"[{table}]", new]) + nl
-    end = next((i for i in range(start + 1, len(lines)) if re.match(r"^\s*\[", lines[i])), len(lines))
+    end = _section_end(lines, start)
     keyline = re.compile(r"^\s*" + re.escape(key) + r"\s*=")
     found = next((i for i in range(start + 1, end) if keyline.match(lines[i])), None)
     if found is None:
@@ -108,6 +122,11 @@ def apply_points(path: Path, kind: str, points: list[list[float]]) -> str:
     if kind not in KINDS:
         raise ValueError(f"Unbekannte Art von Punkten: {kind!r}")
     table, key, name = KINDS[kind]
+    if not points:
+        raise ValueError(f"{name}: keine Punkte geklickt")
+    if kind == "speed" and len(points) != 4:
+        # die Konfiguration prüft das nur bei eingeschaltetem Tempo
+        raise ValueError(f"{name}: genau 4 Punkte nötig, nicht {len(points)}")
     text = path.read_bytes().decode("utf-8")
     rounded = [[round(float(x), 3), round(float(y), 3)] for x, y in points]
     tmp = path.with_name(f".{path.name}.neu")

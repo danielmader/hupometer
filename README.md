@@ -57,8 +57,9 @@ entstehen oder dauerhaft gespeichert werden:
   (höchstens 30 Minuten) und danach hält hupometer die verkleinerten Bilder
   im Arbeitsspeicher, damit du Eingaben im Abspieler nachtragen kannst und
   um sie mit anderen Einstellungen erneut auszuwerten. Sie werden nie auf
-  einen Datenträger geschrieben und mit der Auswertung gelöscht, spätestens
-  12 Stunden nach der Aufnahme. Die gespeicherten Rohdaten der Kalibrierung enthalten je
+  einen Datenträger geschrieben und mit der Auswertung gelöscht. Startet
+  niemand die Auswertung, löscht hupometer sie 12 Stunden nach der
+  Aufnahme. Die gespeicherten Rohdaten der Kalibrierung enthalten je
   Bild die Rahmen der erkannten Objekte, also auch die Wege von Personen
   durch das Bild ([Kalibrierung](docs/kalibrierung.md#datenschutz)).
 

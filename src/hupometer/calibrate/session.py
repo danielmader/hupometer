@@ -3,8 +3,8 @@
 Datenschutz: Die Bilder der Sitzung liegen nur als JPEG im Arbeitsspeicher
 (``FrameBuffer``), nie auf einem Datenträger. Nach der Aufnahme zeigt der
 Abspieler sie im Browser, damit Eingaben nachgetragen werden können. Gelöscht
-werden sie mit der Auswertung, spätestens ``HOLD_HOURS`` nach dem Ende der
-Aufnahme oder beim Beenden des Programms. Gespeichert werden nur Zahlen:
+werden sie am Ende der Auswertung, beim Beenden des Programms oder, wenn
+niemand die Auswertung startet, ``HOLD_HOURS`` nach dem Ende der Aufnahme. Gespeichert werden nur Zahlen:
 Eingaben, Rahmen der erkannten Objekte und der Bericht.
 """
 

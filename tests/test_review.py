@@ -209,3 +209,59 @@ def test_pages_refuse_foreign_host_names(tmp_path):
     finally:
         web.stop()
         preview.shutdown()
+
+
+def test_host_check_accepts_the_names_of_this_computer_and_refuses_others(monkeypatch):
+    from types import SimpleNamespace
+
+    from hupometer.tools import preview_server
+
+    monkeypatch.setattr(preview_server.socket, "gethostname", lambda: "raspberrypi")
+    monkeypatch.setattr(preview_server.socket, "getfqdn", lambda: "raspberrypi.fritz.box")
+    monkeypatch.setattr(preview_server, "_refuse", lambda *_args: None)
+
+    def allowed(host):
+        return preview_server.host_allowed(SimpleNamespace(headers={"Host": host}))
+
+    preview_server._own_names.cache_clear()
+    try:
+        for host in ("raspberrypi.local.", "raspberrypi.fritz.box:8080", "localhost.", "RASPBERRYPI:8080", "[::1]"):
+            assert allowed(host), host
+        for host in ("raspberrypi.boese.example", "fritz.box", "boese.example."):
+            assert not allowed(host), host
+    finally:
+        preview_server._own_names.cache_clear()  # keine Testnamen für spätere Tests
+
+
+def test_posts_to_a_foreign_host_name_are_refused(tmp_path):
+    import http.client
+
+    from hupometer.calibrate.web import CalibrationWeb
+
+    session, _ = _night_session(tmp_path)
+    session.state, session._t_now = "capture", 12.5
+    web = CalibrationWeb(session, "127.0.0.1", 0)
+    web.start()
+    try:
+        conn = http.client.HTTPConnection("127.0.0.1", web.port, timeout=5)
+        conn.request("POST", "/key", body=b"key=1", headers={"Host": "boese.example", "X-Hupometer": "1"})
+        assert conn.getresponse().status == 403
+        conn.close()
+    finally:
+        web.stop()
+    assert session.labels == []
+
+
+def test_overlay_labels_stay_inside_the_image():
+    import numpy as np
+
+    from hupometer.video.overlay import _Canvas
+
+    for size in ((240, 320), (10, 20)):
+        canvas = _Canvas(np.full((*size, 3), 200, np.uint8))
+        for org in ((-50, -50), (10_000, 10_000), (5, 30)):
+            canvas.text("nach links", org)
+        assert canvas.img.shape[:2] == (size[0] * canvas.s, size[1] * canvas.s)
+    canvas = _Canvas(np.full((240, 320, 3), 200, np.uint8))
+    canvas.text("nach links", (10_000, 10_000))
+    assert canvas.img[-3, -3].max() < 200  # Feld am rechten unteren Rand abgedunkelt
