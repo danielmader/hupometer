@@ -10,7 +10,7 @@ Stand: 2026-12-12
 - README aufgeteilt: Überblick im README, Anleitungen in `docs/`.
 - Lizenz (MIT), CHANGELOG, CI (ruff, pytest mit aktuellen Versionen und mit
   den Bookworm-Versionen), `uv.lock`.
-- 166 Tests laufen am PC grün, mit Python 3.13 und mit Python 3.11,
+- 174 Tests laufen am PC grün, mit Python 3.13 und mit Python 3.11,
   numpy 1.24.0, OpenCV 4.6.0.
 - Auf GitHub als öffentliches Repo `danielmader/hupometer` (Daniel hat es am
   2026-12-12 veröffentlicht). Bis 0.2.0 Arbeit direkt auf `main`; seit

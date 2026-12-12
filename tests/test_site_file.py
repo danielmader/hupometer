@@ -105,3 +105,51 @@ def test_finds_a_key_after_a_value_with_bracketed_lines():
     out = set_value(text, "video.speed", "image_points", [[0.1, 0.2]])
     assert out.count("image_points") == 1
     assert "image_points = [[0.1, 0.2]]\n\n[site]" in out
+
+
+def test_a_line_clicked_the_other_way_round_keeps_the_direction_names(tmp_path):
+    """2026-12-12: unten nach oben geklickt, und „nach rechts“ stand am Pfeil nach links."""
+    site = tmp_path / "standort.toml"
+    site.write_text(SITE, "utf-8")  # Standardlinie: von oben nach unten
+    message = apply_points(site, "line", [[0.5, 0.9], [0.5, 0.2]])
+    assert load_config(site).video.counting.line == [[0.5, 0.2], [0.5, 0.9]]
+    assert "umgedreht" in message
+    message = apply_points(site, "line", [[0.4, 0.1], [0.6, 0.8]])  # gleiche Richtung: bleibt
+    assert load_config(site).video.counting.line == [[0.4, 0.1], [0.6, 0.8]]
+    assert "umgedreht" not in message
+
+
+def test_a_line_needs_exactly_two_points(tmp_path):
+    site = tmp_path / "standort.toml"
+    site.write_text(SITE, "utf-8")
+    for points in ([[0.5, 0.2]], [[0.5, 0.2], [0.5, 0.5], [0.5, 0.9]]):
+        with pytest.raises(ValueError, match="genau 2 Punkte"):
+            apply_points(site, "line", points)
+
+
+def test_the_button_repairs_a_broken_line(tmp_path):
+    site = tmp_path / "standort.toml"
+    site.write_text(SITE.replace('direction_names = ["a", "b"]', "line = [[0.5, 0.5], [0.5, 0.5]]"), "utf-8")
+    apply_points(site, "line", [[0.5, 0.9], [0.5, 0.2]])
+    assert load_config(site).video.counting.line == [[0.5, 0.9], [0.5, 0.2]]
+
+
+def test_the_direction_is_judged_in_image_pixels_and_not_guessed_across(tmp_path):
+    site = tmp_path / "standort.toml"
+    wide = "[video]\ncapture_width = 1920\ncapture_height = 1080\n[video.counting]\nline = [[0.2, 0.2], [0.8, 0.8]]\n"
+    site.write_text(wide, "utf-8")
+    # normiert fast quer, in Pixeln entgegen der alten Linie
+    apply_points(site, "line", [[0.75, 0.25], [0.3, 0.75]])
+    assert load_config(site).video.counting.line == [[0.3, 0.75], [0.75, 0.25]]
+    # quer zur alten Linie: nicht raten, sondern auf die Pfeile verweisen
+    message = apply_points(site, "line", [[0.35, 0.1], [0.63, 0.9]])
+    assert load_config(site).video.counting.line == [[0.35, 0.1], [0.63, 0.9]]
+    assert "Pfeile" in message
+
+
+def test_writing_keeps_windows_line_endings(tmp_path):
+    site = tmp_path / "standort.toml"
+    site.write_bytes(SITE.replace("\n", "\r\n").encode())
+    apply_points(site, "line", [[0.5, 0.2], [0.5, 0.9]])
+    raw = site.read_bytes()
+    assert raw.count(b"\r\n") == raw.count(b"\n")

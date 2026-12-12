@@ -136,6 +136,13 @@ Fahrzeuge vollständig und gut getrennt sichtbar. Die Vorschau zeigt an der
 Linie zwei Pfeile mit den Richtungsnamen. Passt die Zuordnung nicht, tauschst
 du einfach die beiden Namen.
 
+Die Reihenfolge der beiden Punkte legt fest, welche Fahrtrichtung die erste
+ist. Der Knopf „Als Zähllinie“ übernimmt deshalb die Richtung der bisherigen
+Linie: Klickst du die neue andersherum, dreht er die Punkte um, und die Namen
+bleiben bei ihrer Fahrtrichtung. Liegt die neue Linie quer zur alten, kann
+er das nicht entscheiden und bittet dich, die Pfeile zu prüfen. Von Hand
+eingetragene Linien prüfst du ebenfalls an den Pfeilen.
+
 ```toml
 [video.counting]
 line = [[0.50, 0.35], [0.50, 1.00]]

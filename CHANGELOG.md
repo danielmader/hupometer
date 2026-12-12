@@ -15,8 +15,14 @@ Alle wichtigen Änderungen an diesem Projekt. Format nach
   möglich) zählen nicht mehr als verpasste Fahrzeuge.
 - `preview` und `calibrate` melden einen belegten Port mit einem kurzen
   Hinweis statt eines Tracebacks.
+- Der Knopf „Als Zähllinie“ der Vorschau behält die Fahrtrichtung der
+  Richtungsnamen bei. Wurde die Linie andersherum geklickt, dreht er die
+  Punkte um; vorher standen die Namen danach am falschen Pfeil.
 - `hupometer check` rechnet bei um 90° oder 270° gedrehter Kamera mit dem
   hochkant liegenden Bild (Pixel pro Meter an der Zähllinie).
+- `docs/installation.md`: Auch der Ordner `/etc/hupometer` gehört während
+  der Einrichtung dem eigenen Benutzer. Sonst scheitern die Knöpfe der
+  Vorschau, die die Standortdatei über eine Kopie im selben Ordner ersetzen.
 
 ### Hinzugefügt
 

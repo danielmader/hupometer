@@ -117,7 +117,9 @@ sudo usermod -aG video,audio "$USER"     # danach neu anmelden
 sudo mkdir -p /etc/hupometer /var/lib/hupometer
 sudo chown hupometer: /var/lib/hupometer
 sudo cp config/standort.example.toml /etc/hupometer/standort.toml
-sudo chown "$USER": /etc/hupometer/standort.toml   # während der Einrichtung editierbar
+# während der Einrichtung editierbar; den Ordner auch, weil die Knöpfe der
+# Vorschau die Datei über eine Kopie im selben Ordner ersetzen
+sudo chown "$USER": /etc/hupometer /etc/hupometer/standort.toml
 
 # bequem: Programm in den PATH
 sudo ln -s /opt/hupometer/.venv/bin/hupometer /usr/local/bin/hupometer

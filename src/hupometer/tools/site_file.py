@@ -7,13 +7,14 @@ bleiben. Das Ergebnis wird vor dem Schreiben wie beim Start geprüft.
 
 from __future__ import annotations
 
+import math
 import os
 import re
 import shutil
 from pathlib import Path
 from typing import Any
 
-from ..config import load_config
+from ..config import ConfigError, load_config
 
 #: Art der Punkte -> (Abschnitt, Schlüssel, Name für Meldungen)
 KINDS = {
@@ -129,14 +130,56 @@ def apply_points(path: Path, kind: str, points: list[list[float]]) -> str:
     if kind == "speed" and len(points) != 4:
         # die Konfiguration prüft das nur bei eingeschaltetem Tempo
         raise ValueError(f"{name}: genau 4 Punkte nötig, nicht {len(points)}")
-    text = path.read_bytes().decode("utf-8")
+    if kind == "line" and len(points) != 2:
+        raise ValueError(f"{name}: genau 2 Punkte nötig, nicht {len(points)}")
     rounded = [[round(float(x), 3), round(float(y), 3)] for x, y in points]
+    note = ""
+    if kind == "line":
+        rounded, note = _keep_direction(path, rounded)
+    write_value(path, table, key, rounded)
+    return f"{name} in {path} gespeichert: {toml_value(rounded)}{note}"
+
+
+#: Unter diesem Betrag des Kosinus gilt eine neue Linie als quer zur alten
+ACROSS_COS = 0.3
+
+
+def _keep_direction(path: Path, line: list[list[float]]) -> tuple[list[list[float]], str]:
+    """Die Reihenfolge der Punkte legt fest, welche Fahrtrichtung die erste
+    ist (``CountingLine.crossing_direction``). Zeigt die neue Linie entgegen
+    der bisherigen, wird sie umgedreht, damit die Namen bei ihrer Richtung
+    bleiben. Verglichen wird in Bildpunkten wie die Pfeile der Vorschau."""
+    try:
+        v = load_config(path).video
+    except ConfigError:
+        return line, ""  # die bisherige Linie ist kaputt: nichts zu bewahren
+    w, h = (v.capture_height, v.capture_width) if v.rotate in (90, 270) else (v.capture_width, v.capture_height)
+    (ax, ay), (bx, by) = line
+    (cx, cy), (dx, dy) = v.counting.line
+    new = ((bx - ax) * w, (by - ay) * h)
+    old = ((dx - cx) * w, (dy - cy) * h)
+    cos = (new[0] * old[0] + new[1] * old[1]) / (math.hypot(*new) * math.hypot(*old))
+    if abs(cos) < ACROSS_COS:
+        return line, " – sie liegt quer zur bisherigen: Richtungsnamen an den Pfeilen prüfen"
+    if cos < 0:
+        return line[::-1], " (Punkte umgedreht, damit die Richtungsnamen zur Fahrtrichtung passen wie bisher)"
+    return line, ""
+
+
+def write_value(path: Path, table: str, key: str, value: Any) -> None:
+    """Schreibt ``[table] key = value`` in die Standortdatei, nur wenn sie
+    danach gültig ist; sonst ConfigError, und die Datei bleibt, wie sie war."""
+    text = path.read_bytes().decode("utf-8")
     tmp = path.with_name(f".{path.name}.neu")
-    tmp.write_bytes(set_value(text, table, key, rounded).encode("utf-8"))
+    tmp.write_bytes(set_value(text, table, key, value).encode("utf-8"))
     try:
         shutil.copymode(path, tmp)
+        st = path.stat()
+        try:
+            os.chown(tmp, st.st_uid, st.st_gid)  # z. B. mit sudo: Datei bleibt dem Benutzer
+        except PermissionError:
+            pass  # ohne root nur möglich, wenn sie ohnehin dem Aufrufer gehört
         load_config(tmp)
         os.replace(tmp, path)
     finally:
         tmp.unlink(missing_ok=True)
-    return f"{name} in {path} gespeichert: {toml_value(rounded)}"
