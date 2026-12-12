@@ -152,13 +152,16 @@ def _keep_direction(path: Path, line: list[list[float]]) -> tuple[list[list[floa
     try:
         v = load_config(path).video
     except ConfigError:
-        return line, ""  # die bisherige Linie ist kaputt: nichts zu bewahren
+        return line, ""  # Datei ungültig: write_value meldet den Fehler
     w, h = (v.capture_height, v.capture_width) if v.rotate in (90, 270) else (v.capture_width, v.capture_height)
     (ax, ay), (bx, by) = line
     (cx, cy), (dx, dy) = v.counting.line
     new = ((bx - ax) * w, (by - ay) * h)
     old = ((dx - cx) * w, (dy - cy) * h)
-    cos = (new[0] * old[0] + new[1] * old[1]) / (math.hypot(*new) * math.hypot(*old))
+    lengths = math.hypot(*new) * math.hypot(*old)
+    if lengths == 0:
+        return line, ""  # ein Punkt statt einer Linie: die Prüfung in write_value lehnt ihn ab
+    cos = (new[0] * old[0] + new[1] * old[1]) / lengths
     if abs(cos) < ACROSS_COS:
         return line, " – sie liegt quer zur bisherigen: Richtungsnamen an den Pfeilen prüfen"
     if cos < 0:
@@ -169,10 +172,11 @@ def _keep_direction(path: Path, line: list[list[float]]) -> tuple[list[list[floa
 def write_value(path: Path, table: str, key: str, value: Any) -> None:
     """Schreibt ``[table] key = value`` in die Standortdatei, nur wenn sie
     danach gültig ist; sonst ConfigError, und die Datei bleibt, wie sie war."""
+    path = path.resolve()  # ein Link auf die Standortdatei bleibt ein Link
     text = path.read_bytes().decode("utf-8")
     tmp = path.with_name(f".{path.name}.neu")
-    tmp.write_bytes(set_value(text, table, key, value).encode("utf-8"))
     try:
+        tmp.write_bytes(set_value(text, table, key, value).encode("utf-8"))
         shutil.copymode(path, tmp)
         st = path.stat()
         try:

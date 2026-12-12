@@ -34,7 +34,8 @@ Alle wichtigen Änderungen an diesem Projekt. Format nach
 - Befehl `hupometer model-download`: lädt das Modell (Apache-2.0) von der
   Release-Seite von YOLOX und legt es nur ab, wenn die SHA-256-Prüfsumme
   stimmt, und trägt einen abweichenden Pfad (`--to`) in die Standortdatei
-  ein. `hupometer check` zeigt Datei, Prüfsumme und Zeit je Bild.
+  ein. Liegt die Datei mit richtiger Prüfsumme schon da, lädt er nicht neu.
+  `hupometer check` zeigt Datei, Prüfsumme und Zeit je Bild.
 - `hupometer calibrate` vergleicht Bewegungserkennung und Modell an deinen
   Eingaben, wenn die Modelldatei bereitliegt, und schlägt die andere
   Erkennung vor, wenn sie besser zählt. Ein Modell, das langsamer rechnet,

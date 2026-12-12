@@ -211,16 +211,16 @@ def cmd_model_download(args: argparse.Namespace, cfg: Config, path: Optional[Pat
     from .video import model
 
     target = Path(args.to).resolve() if args.to else Path(cfg.video.model.path)
-    if model.matches(target, model.MODEL_SHA256):
-        print(f"{target} ist schon vorhanden, Prüfsumme stimmt.")
-    else:
-        print(f"Lade {model.MODEL_URL}\nnach {target} …")
-        try:
+    try:
+        if model.matches(target, model.MODEL_SHA256):
+            print(f"{target} ist schon vorhanden, Prüfsumme stimmt.")
+        else:
+            print(f"Lade {model.MODEL_URL}\nnach {target} …")
             model.download(model.MODEL_URL, model.MODEL_SHA256, target)
-        except (OSError, ValueError, http.client.HTTPException) as exc:
-            print(f"Fehler: {exc!r}", file=sys.stderr)
-            return 1
-        print("Fertig, Prüfsumme stimmt.")
+            print("Fertig, Prüfsumme stimmt.")
+    except (OSError, ValueError, http.client.HTTPException) as exc:
+        print(f"Fehler: {exc!r}", file=sys.stderr)
+        return 1
     if Path(cfg.video.model.path).resolve() == target.resolve():
         return 0
     line = f"[video.model] path = {toml_value(str(target))}"

@@ -679,6 +679,20 @@ def test_model_variant_is_left_out_when_the_classes_do_not_fit(tmp_path, monkeyp
     assert any("video.model" in n for n in session.notes)
 
 
+@pytest.mark.skipif(os.geteuid() == 0, reason="root darf jede Datei lesen")
+def test_model_download_reports_an_unreadable_model_file(tmp_path, capsys):
+    from hupometer import cli
+
+    target = tmp_path / "m.onnx"
+    target.write_bytes(b"x")
+    target.chmod(0o000)
+    try:
+        assert cli.main(["model-download", "--to", str(target)]) == 1
+    finally:
+        target.chmod(0o644)
+    assert "Fehler" in capsys.readouterr().err
+
+
 def test_model_download_reports_a_broken_connection(tmp_path, monkeypatch, capsys):
     import http.client
 

@@ -127,6 +127,14 @@ def test_a_line_needs_exactly_two_points(tmp_path):
             apply_points(site, "line", points)
 
 
+def test_a_line_of_one_point_is_refused_with_a_message(tmp_path):
+    site = tmp_path / "standort.toml"
+    site.write_text(SITE, "utf-8")
+    with pytest.raises(ConfigError, match="verschieden"):
+        apply_points(site, "line", [[0.5, 0.5], [0.5001, 0.5001]])  # gerundet derselbe Punkt
+    assert site.read_text("utf-8") == SITE
+
+
 def test_the_button_repairs_a_broken_line(tmp_path):
     site = tmp_path / "standort.toml"
     site.write_text(SITE.replace('direction_names = ["a", "b"]', "line = [[0.5, 0.5], [0.5, 0.5]]"), "utf-8")
@@ -145,6 +153,15 @@ def test_the_direction_is_judged_in_image_pixels_and_not_guessed_across(tmp_path
     message = apply_points(site, "line", [[0.35, 0.1], [0.63, 0.9]])
     assert load_config(site).video.counting.line == [[0.35, 0.1], [0.63, 0.9]]
     assert "Pfeile" in message
+
+
+def test_writing_keeps_a_link_to_the_site_file(tmp_path):
+    real = tmp_path / "echt.toml"
+    real.write_text(SITE, "utf-8")
+    link = tmp_path / "standort.toml"
+    link.symlink_to(real)
+    apply_points(link, "line", [[0.5, 0.2], [0.5, 0.9]])
+    assert link.is_symlink() and load_config(real).video.counting.line == [[0.5, 0.2], [0.5, 0.9]]
 
 
 def test_writing_keeps_windows_line_endings(tmp_path):
