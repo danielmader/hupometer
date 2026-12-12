@@ -19,6 +19,8 @@ WHITE = (255, 255, 255)
 MAGENTA = (220, 60, 220)
 
 DISPLAY_WIDTH = 640
+#: Schriftgröße der Beschriftungen (OpenCV-Maßstab auf dem 640-px-Bild)
+TEXT_SCALE = 0.5
 
 
 class _Canvas:
@@ -39,11 +41,19 @@ class _Canvas:
     def pts(self, arr) -> np.ndarray:  # noqa: ANN001
         return (np.asarray(arr, dtype=np.float64) * self.s).round().astype(np.int32)
 
-    def text(self, text: str, org: tuple[int, int], color=WHITE, scale: float = 0.45) -> None:  # noqa: ANN001
+    def text(self, text: str, org: tuple[int, int], color=WHITE) -> None:  # noqa: ANN001
+        """Beschriftung auf abgedunkeltem Feld, damit sie auf jedem Hintergrund
+        und nach der JPEG-Kompression lesbar bleibt; bleibt im Bild."""
         import cv2
 
-        cv2.putText(self.img, text, org, cv2.FONT_HERSHEY_SIMPLEX, scale, (0, 0, 0), 3, cv2.LINE_AA)
-        cv2.putText(self.img, text, org, cv2.FONT_HERSHEY_SIMPLEX, scale, color, 1, cv2.LINE_AA)
+        font, pad = cv2.FONT_HERSHEY_SIMPLEX, 3
+        (tw, th), base = cv2.getTextSize(text, font, TEXT_SCALE, 1)
+        h, w = self.img.shape[:2]
+        x = min(max(org[0], pad), max(pad, w - tw - pad))
+        y = min(max(org[1], th + pad), h - base - pad)
+        box = self.img[max(y - th - pad, 0) : y + base + pad, max(x - pad, 0) : x + tw + pad]
+        np.floor_divide(box, 3, out=box)
+        cv2.putText(self.img, text, (x, y), font, TEXT_SCALE, color, 1, cv2.LINE_AA)
 
 
 def draw_overlay(image: np.ndarray, detections: list[Detection], pipeline) -> np.ndarray:  # noqa: ANN001
@@ -77,7 +87,7 @@ def draw_overlay(image: np.ndarray, detections: list[Detection], pipeline) -> np
         cv2.arrowedLine(out, cv.p(start), cv.p(end), RED, 2, cv2.LINE_AA, tipLength=0.3)
         org = cv.p(end + sign * normal * 0.3)
         if sign < 0:  # Beschriftung links vom Pfeil: Textbreite berücksichtigen
-            (tw, _), _ = cv2.getTextSize(names[idx], cv2.FONT_HERSHEY_SIMPLEX, 0.45, 1)
+            (tw, _), _ = cv2.getTextSize(names[idx], cv2.FONT_HERSHEY_SIMPLEX, TEXT_SCALE, 1)
             org = (org[0] - tw, org[1])
         cv.text(names[idx], (org[0], org[1] + 4), RED)
 
@@ -110,7 +120,7 @@ def draw_overlay(image: np.ndarray, detections: list[Detection], pipeline) -> np
         info += "  lerne Hintergrund ..."
     if counter is not None:
         info += "  |  " + "   ".join(f"{k}: {v}" for k, v in counter.totals.items())
-    cv.text(info, (6, 18), WHITE, 0.5)
+    cv.text(info, (6, 18), WHITE)
     return out
 
 

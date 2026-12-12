@@ -32,6 +32,9 @@ Alle wichtigen Änderungen an diesem Projekt. Format nach
 
 ### Geändert
 
+- Die Vorschau zeigt das Bild höchstens 640 px breit statt bis zu 960 px.
+  Beschriftungen im Bild stehen auf einem abgedunkelten Feld und bleiben
+  innerhalb des Bildes.
 - Kameras unter `/dev/v4l/by-id/…` und anderen Pfaden unter `/dev/` öffnet
   hupometer jetzt ausdrücklich mit V4L2, wie schon `/dev/videoN`.
 

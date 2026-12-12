@@ -336,7 +336,7 @@ PAGE = r"""<!DOCTYPE html>
  h1{font-size:18px;margin:0 0 8px}
  .wrap{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
  .view{position:relative;display:inline-block;line-height:0}
- .view img{width:min(960px,95vw);image-rendering:pixelated;cursor:crosshair;border:1px solid #444}
+ .view img{width:min(640px,95vw);image-rendering:pixelated;cursor:crosshair;border:1px solid #444}
  .view canvas{position:absolute;left:0;top:0;pointer-events:none}
  .panel{max-width:520px;font-size:14px}
  button{margin:2px 4px 2px 0;padding:4px 10px;background:#333;color:#eee;border:1px solid #666;border-radius:4px;cursor:pointer}
