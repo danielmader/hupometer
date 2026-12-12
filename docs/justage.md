@@ -65,6 +65,13 @@ Wichtige Bedienelemente:
 
 - **Klick ins Bild** sammelt Punkte. Das Textfeld zeigt sie als
   TOML-Liste zum Kopieren.
+- **Als Auswertebereich**, **Als Zähllinie**, **Als Tempo-Punkte** schreiben
+  die gesammelten Punkte direkt in die Standortdatei (`polygon`, `line` bzw.
+  `image_points`). Nur dieser eine Wert ändert sich, Kommentare bleiben.
+  hupometer prüft das Ergebnis vorher wie beim Start; ist es ungültig (etwa
+  zu wenige Punkte), bleibt die Datei unverändert und die Seite zeigt den
+  Grund. Dafür braucht die Vorschau Schreibrecht auf die Standortdatei und
+  ihren Ordner; `/etc/hupometer/` gehört meist root.
 - **Standbild** friert das Bild ein, damit du präzise klicken kannst.
 - **Bewegungsmaske** zeigt, was der Detektor als bewegt ansieht.
 - **Automatisches Neuladen:** Sobald du die Standortdatei speicherst, startet

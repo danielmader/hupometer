@@ -16,6 +16,7 @@ halten kann.
 
 from __future__ import annotations
 
+import json
 import logging
 import signal
 import threading
@@ -35,6 +36,7 @@ from ..video.detector import Detection
 from ..video.overlay import draw_overlay
 from ..video.pipeline import VideoPipeline
 from ..video.source import OpenCVSource
+from .site_file import apply_points
 
 log = logging.getLogger(__name__)
 
@@ -83,8 +85,45 @@ def page(info: dict[str, str], crop: Optional[CropConfig]) -> str:
     return PAGE.replace("__INFO__", _info_html(info)).replace("__CROP__", js)
 
 
+#: Kopfzeile, die nur die eigenen Seiten mitschicken. Ein Formular einer
+#: fremden Seite kann sie nicht setzen; so ändert keine fremde Seite etwas.
+POST_HEADER = "X-Hupometer"
+MAX_BODY = 4096
+
+
+def read_post(handler: BaseHTTPRequestHandler) -> Optional[bytes]:
+    """Inhalt einer POST-Anfrage der eigenen Seite; sonst Fehlerantwort und None."""
+
+    def refuse(status: HTTPStatus, text: str) -> None:
+        body = text.encode()
+        handler.close_connection = True
+        handler.send_response(status)
+        handler.send_header("Content-Type", "text/plain; charset=utf-8")
+        handler.send_header("Content-Length", str(len(body)))
+        handler.end_headers()
+        handler.wfile.write(body)
+
+    if handler.headers.get(POST_HEADER) != "1":
+        refuse(HTTPStatus.FORBIDDEN, "nur von der eigenen Seite")
+        return None
+    try:
+        length = int(handler.headers.get("Content-Length", 0))
+        if not 0 <= length <= MAX_BODY:
+            raise ValueError(length)
+    except ValueError:
+        refuse(HTTPStatus.BAD_REQUEST, "ungültige Anfrage")
+        return None
+    return handler.rfile.read(length) if length else b""
+
+
+Apply = Callable[[str, list[list[float]]], str]
+
+
 def make_handler(
-    store: FrameStore, info: Callable[[], dict[str, str]], crop: Callable[[], Optional[CropConfig]] = lambda: None
+    store: FrameStore,
+    info: Callable[[], dict[str, str]],
+    crop: Callable[[], Optional[CropConfig]] = lambda: None,
+    apply: Optional[Apply] = None,
 ) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, fmt: str, *args: object) -> None:  # leiser
@@ -103,6 +142,27 @@ def make_handler(
                 self._stream(view)
             else:
                 self._send(HTTPStatus.NOT_FOUND, "text/plain", b"nicht gefunden")
+
+        def do_POST(self) -> None:  # noqa: N802
+            if urlparse(self.path).path != "/apply":
+                self._send(HTTPStatus.NOT_FOUND, "text/plain", b"nicht gefunden")
+                return
+            body = read_post(self)
+            if body is None:
+                return
+            try:
+                if apply is None:
+                    raise ValueError("Keine Standortdatei: Vorschau mit -c <Datei> starten")
+                req = json.loads(body.decode())
+                message = apply(str(req["kind"]), [[float(x), float(y)] for x, y in req["points"]])
+            except (ConfigError, ValueError, TypeError, KeyError, OSError) as exc:
+                self._json(HTTPStatus.BAD_REQUEST, {"ok": False, "message": str(exc)})
+                return
+            log.info("%s", message)
+            self._json(HTTPStatus.OK, {"ok": True, "message": message})
+
+        def _json(self, status: HTTPStatus, data: dict[str, object]) -> None:
+            self._send(status, "application/json", json.dumps(data, ensure_ascii=False).encode())
 
         def _send(self, status: HTTPStatus, ctype: str, body: bytes) -> None:
             self.send_response(status)
@@ -164,6 +224,11 @@ class Preview:
         self.cfg: Optional[Config] = None
         self._last_frame_time = 0.0
 
+    def _apply(self, kind: str, points: list[list[float]]) -> str:
+        if self.config_path is None:
+            raise ValueError("Keine Standortdatei: Vorschau mit -c <Datei> starten")
+        return apply_points(self.config_path, kind, points)
+
     def _crop(self) -> Optional[CropConfig]:
         return self.cfg.video.crop if self.cfg is not None else None
 
@@ -207,7 +272,9 @@ class Preview:
             return 0.0
 
     def run(self) -> None:
-        server = ThreadingHTTPServer((self.host, self.port), make_handler(self.store, self._info, self._crop))
+        server = ThreadingHTTPServer(
+            (self.host, self.port), make_handler(self.store, self._info, self._crop, self._apply)
+        )
         server.daemon_threads = True
         threading.Thread(target=server.serve_forever, name="http", daemon=True).start()
         shown_host = self.host if self.host not in ("0.0.0.0", "") else "<IP-des-Pi>"
@@ -303,6 +370,13 @@ PAGE = r"""<!DOCTYPE html>
    <button id="clear">Alle löschen</button>
    <button id="copy">Kopieren</button>
   </div>
+  <div>
+   In die Standortdatei:
+   <button data-apply="roi">Als Auswertebereich</button>
+   <button data-apply="line">Als Zähllinie</button>
+   <button data-apply="speed">Als Tempo-Punkte</button>
+   <span id="msg" class="hint"></span>
+  </div>
   <p class="hint">Gelb: Auswertebereich · Rot: Zähllinie mit Richtungen ·
   Grün: 1-m-Bodenraster (dick alle 5 m) – muss auf der Straße „liegen“ ·
   Grüne Box: vollständig sichtbar (zählt für Tempo/Größe) · Violette Box:
@@ -327,6 +401,10 @@ img.addEventListener('click',e=>{const r=img.getBoundingClientRect();
 img.addEventListener('load',draw);window.addEventListener('resize',draw);
 document.getElementById('undo').onclick=()=>{pts.pop();fmt();};
 document.getElementById('clear').onclick=()=>{pts=[];fmt();};
+document.querySelectorAll('button[data-apply]').forEach(b=>b.onclick=()=>{
+ fetch('/apply',{method:'POST',headers:{'Content-Type':'application/json','X-Hupometer':'1'},
+  body:JSON.stringify({kind:b.dataset.apply,points:pts.map(full)})}).then(r=>r.json()).then(r=>{
+  document.getElementById('msg').textContent=r.message;if(r.ok){pts=[];fmt();}});});
 document.getElementById('copy').onclick=()=>{out.select();navigator.clipboard?navigator.clipboard.writeText(out.value):document.execCommand('copy');};
 function setSrc(){img.src=frozen?('/frame.jpg?view='+view+'&t='+Date.now()):('/stream.mjpg?view='+view);}
 document.querySelectorAll('button[data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;

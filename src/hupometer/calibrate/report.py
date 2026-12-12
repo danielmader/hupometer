@@ -6,25 +6,12 @@ from collections import Counter
 from collections.abc import Sequence
 from typing import Any
 
+from ..tools.site_file import toml_value
 from .labels import KIND_NAMES, Label, Matching
 
 
-def _toml_value(value: Any) -> str:
-    if isinstance(value, bool):
-        return "true" if value else "false"
-    if isinstance(value, (int, float)):
-        return repr(value)
-    if isinstance(value, str):
-        return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
-    if isinstance(value, dict):
-        return "{ " + ", ".join(f"{k} = {_toml_value(v)}" for k, v in value.items() if v is not None) + " }"
-    if isinstance(value, (list, tuple)):
-        return "[" + ", ".join(_toml_value(v) for v in value) + "]"
-    raise TypeError(f"Wert nicht als TOML darstellbar: {value!r}")
-
-
 def short(value: Any) -> str:
-    text = _toml_value(value) if value is not None else "–"
+    text = toml_value(value) if value is not None else "–"
     return text if len(text) <= 40 else text[:37] + "..."
 
 
@@ -34,7 +21,7 @@ def suggestion_toml(changes: dict[str, tuple[Any, Any]], header: str) -> str:
     tables: dict[str, list[str]] = {}
     for path, (old, new) in changes.items():
         table, key = path.rsplit(".", 1)
-        tables.setdefault(table, []).append(f"{key} = {_toml_value(new)}  # vorher {short(old)}")
+        tables.setdefault(table, []).append(f"{key} = {toml_value(new)}  # vorher {short(old)}")
     for table, entries in tables.items():
         lines += ["", f"[{table}]", *entries]
     return "\n".join(lines) + "\n"

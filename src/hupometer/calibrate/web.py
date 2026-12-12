@@ -16,7 +16,7 @@ from urllib.parse import parse_qs, urlparse
 
 import numpy as np
 
-from ..tools.preview_server import FrameStore, encode_jpeg, stream_mjpeg
+from ..tools.preview_server import FrameStore, encode_jpeg, read_post, stream_mjpeg
 from ..video.detector import Detection
 from ..video.geometry import to_pixels
 from ..video.overlay import draw_overlay
@@ -25,11 +25,6 @@ from .labels import KEYS, KIND_NAMES, Label
 from .session import CalibrationSession
 
 log = logging.getLogger(__name__)
-
-#: Kopfzeile, die nur die eigene Seite mitschickt. Ein Formular einer fremden
-#: Seite kann sie nicht setzen; so löst eine fremde Seite keine Eingaben aus.
-POST_HEADER = "X-Hupometer"
-MAX_BODY = 1024
 
 
 def direction_arrows(line: list[list[float]]) -> list[str]:
@@ -140,16 +135,12 @@ class CalibrationWeb:
 
             def do_POST(self) -> None:  # noqa: N802
                 path = urlparse(self.path).path
-                if self.headers.get(POST_HEADER) != "1":
-                    self._send(HTTPStatus.FORBIDDEN, "text/plain", b"nur von der Kalibrierseite")
+                body = read_post(self)
+                if body is None:
                     return
                 try:
-                    length = int(self.headers.get("Content-Length", 0))
-                    if not 0 <= length <= MAX_BODY:
-                        raise ValueError(length)
-                    form = parse_qs(self.rfile.read(length).decode()) if length else {}
-                except (ValueError, UnicodeDecodeError):
-                    self.close_connection = True
+                    form = parse_qs(body.decode())
+                except UnicodeDecodeError:
                     self._send(HTTPStatus.BAD_REQUEST, "text/plain", b"ungueltige Anfrage")
                     return
                 if path == "/key":

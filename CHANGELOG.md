@@ -26,6 +26,10 @@ Alle wichtigen Änderungen an diesem Projekt. Format nach
   angezeigt oder gepuffert. Koordinaten beziehen sich weiter auf das ganze
   Kamerabild, auch die Klickwerte der Vorschau.
 
+- Vorschau: Knöpfe „Als Auswertebereich“, „Als Zähllinie“ und „Als
+  Tempo-Punkte“ schreiben geklickte Punkte direkt in die Standortdatei. Nur
+  dieser Wert ändert sich; ungültige Werte werden nicht geschrieben.
+
 ### Geändert
 
 - Kameras unter `/dev/v4l/by-id/…` und anderen Pfaden unter `/dev/` öffnet

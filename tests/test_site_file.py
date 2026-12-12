@@ -1,0 +1,84 @@
+"""Punkte aus der Vorschau direkt in die Standortdatei schreiben."""
+
+import pytest
+
+from hupometer.config import ConfigError, load_config
+from hupometer.tools.site_file import apply_points, set_value
+
+SITE = """# Mein Standort
+[site]
+name = "Test"   # Kommentar bleibt
+
+[video.roi]
+# geklickt
+polygon = [[0.0, 0.3],
+           [1.0, 0.4], [1.0, 0.7]]
+
+[video.counting]
+direction_names = ["a", "b"]
+"""
+
+
+def test_replaces_a_value_over_several_lines_and_keeps_comments():
+    out = set_value(SITE, "video.roi", "polygon", [[0.1, 0.2], [0.9, 0.2], [0.9, 0.8]])
+    assert "polygon = [[0.1, 0.2], [0.9, 0.2], [0.9, 0.8]]\n" in out
+    assert "[1.0, 0.4]" not in out
+    assert "# geklickt" in out and 'name = "Test"   # Kommentar bleibt' in out
+
+
+def test_adds_a_missing_key_to_its_section_and_a_missing_section_at_the_end():
+    out = set_value(SITE, "video.counting", "line", [[0.5, 0.0], [0.5, 1.0]])
+    assert '[video.counting]\nline = [[0.5, 0.0], [0.5, 1.0]]\ndirection_names = ["a", "b"]' in out
+    out = set_value(SITE, "video.speed", "image_points", [[0.1, 0.5], [0.9, 0.5], [0.9, 0.9], [0.1, 0.9]])
+    assert out.endswith("\n[video.speed]\nimage_points = [[0.1, 0.5], [0.9, 0.5], [0.9, 0.9], [0.1, 0.9]]\n")
+
+
+def test_apply_writes_a_valid_site_file(tmp_path):
+    site = tmp_path / "standort.toml"
+    site.write_text(SITE, "utf-8")
+    message = apply_points(site, "line", [[0.5, 0.2], [0.5, 0.9]])
+    assert "Zähllinie" in message
+    assert load_config(site).video.counting.line == [[0.5, 0.2], [0.5, 0.9]]
+
+
+def test_apply_refuses_what_the_configuration_would_refuse(tmp_path):
+    site = tmp_path / "standort.toml"
+    site.write_text(SITE, "utf-8")
+    with pytest.raises(ConfigError):
+        apply_points(site, "roi", [[0.1, 0.2], [0.9, 0.2]])  # zu wenige Punkte
+    with pytest.raises(ValueError, match="Art"):
+        apply_points(site, "himmel", [[0.1, 0.2]])
+    assert site.read_text("utf-8") == SITE  # unverändert
+
+
+def test_preview_writes_only_on_request_of_its_own_page(tmp_path):
+    import http.client
+    import json
+    import threading
+    from http.server import ThreadingHTTPServer
+
+    from hupometer.tools.preview_server import FrameStore, make_handler
+
+    calls = []
+
+    def apply(kind, points):
+        calls.append((kind, points))
+        return "ok"
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(FrameStore(), dict, apply=apply))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+
+        def post(headers):
+            body = json.dumps({"kind": "line", "points": [[0.5, 0.2], [0.5, 0.9]]}).encode()
+            conn = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=5)
+            conn.request("POST", "/apply", body, {"Content-Type": "application/json", **headers})
+            status = conn.getresponse().status
+            conn.close()
+            return status
+
+        assert post({}) == 403
+        assert post({"X-Hupometer": "1"}) == 200
+    finally:
+        server.shutdown()
+    assert calls == [("line", [[0.5, 0.2], [0.5, 0.9]])]
