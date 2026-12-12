@@ -20,20 +20,20 @@ def git_env() -> dict[str, str]:
     return env | {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
 
 
-def committed(root: Path = REPO) -> dict[str, str]:
+def committed(root: Path = REPO, env: dict[str, str] | None = None) -> dict[str, str]:
     """Notebooks, wie sie in den nächsten Commit kämen (Index), sonst die Dateien.
     Mit eingerichtetem Filter behält die Datei ihre Ausgaben, der Index nicht.
     Nur lesend, daher in der Umgebung des Aufrufers (in einem Hook mit dessen Index)."""
 
     def run(*args: str) -> subprocess.CompletedProcess:
-        return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, encoding="utf-8")
+        return subprocess.run(["git", *args], cwd=root, env=env, capture_output=True, text=True, encoding="utf-8")
 
     listed = run("ls-files", "-z", "--", "*.ipynb") if shutil.which("git") else None
     if listed is None or listed.returncode != 0:
         return {str(p.relative_to(root)): p.read_text("utf-8") for p in notebooks(root)}
     found = {}
     for name in dict.fromkeys(n for n in listed.stdout.split("\0") if n):  # bei Konflikten mehrfach gelistet
-        shown = run("show", f":{name}")
+        shown = run("show", f":0:{name}")
         assert shown.returncode == 0, f"{name} nicht im Index lesbar (Konflikt?): {shown.stderr.strip()}"
         found[name] = shown.stdout
     return found
@@ -153,4 +153,4 @@ def test_notebooks_with_umlauts_and_spaces_are_read_from_the_index(tmp_path):
     for name in ("Zählung.ipynb", "a b.ipynb"):
         (tmp_path / name).write_text('{"cells": []}\n', "utf-8")
     subprocess.run(["git", "add", "."], cwd=tmp_path, env=git_env(), check=True)
-    assert committed(tmp_path) == {"Zählung.ipynb": '{"cells": []}\n', "a b.ipynb": '{"cells": []}\n'}
+    assert committed(tmp_path, git_env()) == {"Zählung.ipynb": '{"cells": []}\n', "a b.ipynb": '{"cells": []}\n'}
