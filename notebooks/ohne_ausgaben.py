@@ -25,6 +25,15 @@ def strip(nb: dict) -> dict:
     return nb
 
 
+def dump(nb: dict) -> str:
+    """Wie VS Code ein Notebook speichert: Schlüssel sortiert, eine Leerstelle
+    Einrückung, Zeilenende am Schluss. So ändert Speichern keine Zeile."""
+    return json.dumps(nb, ensure_ascii=False, indent=1, sort_keys=True) + "\n"
+
+
 if __name__ == "__main__":
-    nb = json.loads(sys.stdin.buffer.read().decode("utf-8"))
-    sys.stdout.buffer.write((json.dumps(strip(nb), ensure_ascii=False, indent=1) + "\n").encode("utf-8"))
+    try:
+        nb = json.loads(sys.stdin.buffer.read().decode("utf-8"))
+    except ValueError as exc:  # auch UnicodeDecodeError, z. B. bei Konfliktmarken
+        sys.exit(f"ohne_ausgaben: kein gültiges Notebook ({exc})")
+    sys.stdout.buffer.write(dump(strip(nb)).encode("utf-8"))

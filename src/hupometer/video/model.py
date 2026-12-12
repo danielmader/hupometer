@@ -131,7 +131,7 @@ def matches(path: Path, sha256: str) -> bool:
 
 
 def download(url: str, sha256: str, target: Path) -> None:
-    """Lädt die Modelldatei und legt sie nur ab, wenn die Prüfsumme stimmt."""
+    """Lädt eine Datei, etwa die Modelldatei, und legt sie nur ab, wenn die Prüfsumme stimmt."""
     import urllib.request  # erst hier: zieht ssl und http nach, das braucht nur der Download
 
     target.parent.mkdir(parents=True, exist_ok=True)

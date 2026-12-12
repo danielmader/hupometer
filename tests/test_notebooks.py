@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -10,6 +11,34 @@ import pytest
 
 REPO = Path(__file__).resolve().parent.parent
 FILTER = REPO / "notebooks" / "ohne_ausgaben.py"
+
+
+def git_env() -> dict[str, str]:
+    """Umgebung für git ohne die Einstellungen des Entwicklers (Hooks, Signieren)
+    und ohne GIT_DIR, das ein Hook setzen kann."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    return env | {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+
+
+def committed() -> dict[str, str]:
+    """Notebooks, wie sie in den nächsten Commit kämen (Index), sonst die Dateien.
+    Mit eingerichtetem Filter behält die Datei ihre Ausgaben, der Index nicht."""
+
+    def run(*args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(["git", *args], cwd=REPO, env=git_env(), capture_output=True, text=True)
+
+    listed = run("ls-files", "--", "*.ipynb") if shutil.which("git") else None
+    if listed is None or listed.returncode != 0:
+        return {str(p.relative_to(REPO)): p.read_text("utf-8") for p in notebooks(REPO)}
+    return {name: run("show", f":{name}").stdout for name in listed.stdout.split()}
+
+
+def load_filter():
+    spec = importlib.util.spec_from_file_location("ohne_ausgaben", FILTER)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def notebooks(root: Path) -> list[Path]:
@@ -50,13 +79,15 @@ def with_everything() -> dict:
 
 
 def test_the_repo_has_notebooks():
-    assert notebooks(REPO), "kein Notebook gefunden: Dann prüft der nächste Test nichts"
+    assert committed(), "kein Notebook gefunden: Dann prüft der nächste Test nichts"
 
 
-@pytest.mark.parametrize("path", notebooks(REPO), ids=lambda p: str(p.relative_to(REPO)))
-def test_notebooks_are_saved_without_outputs(path):
-    found = leftovers(json.loads(path.read_text("utf-8")))
-    assert found == [], "Filter einrichten (docs/entwicklung.md) oder in VS Code „Clear All Outputs“"
+@pytest.mark.parametrize("name", sorted(committed()))
+def test_notebooks_are_committed_without_outputs_as_the_filter_writes_them(name):
+    text = committed()[name]
+    assert leftovers(json.loads(text)) == [], "Filter einrichten (docs/entwicklung.md) oder „Clear All Outputs“"
+    # wie VS Code und der Filter schreiben: sonst ändert das erste Speichern jede Zeile
+    assert load_filter().dump(json.loads(text)) == text
 
 
 def test_outputs_attachments_and_counters_are_found(tmp_path):
@@ -77,11 +108,7 @@ def test_outputs_attachments_and_counters_are_found(tmp_path):
 
 
 def test_the_filter_removes_outputs_and_keeps_the_code():
-    spec = importlib.util.spec_from_file_location("ohne_ausgaben", FILTER)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    clean = module.strip(with_everything())
+    clean = load_filter().strip(with_everything())
     assert leftovers(clean) == []
     assert clean["cells"][0]["source"] == ["x = 1"] and clean["cells"][0]["metadata"] == {}
 
@@ -91,7 +118,8 @@ def test_a_commit_takes_the_notebook_without_outputs(tmp_path):
     """Der Filter aus .gitattributes wirkt beim Commit, auch wenn die Datei Ausgaben hat."""
 
     def git(*args: str) -> str:
-        return subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True, text=True).stdout
+        done = subprocess.run(["git", *args], cwd=tmp_path, env=git_env(), check=True, capture_output=True, text=True)
+        return done.stdout
 
     git("init", "-q")
     (tmp_path / "notebooks").mkdir()
@@ -101,6 +129,12 @@ def test_a_commit_takes_the_notebook_without_outputs(tmp_path):
         git("config", f"filter.ohne-ausgaben.{key}", value)
     (tmp_path / "notebooks" / "x.ipynb").write_text(json.dumps(with_everything()), "utf-8")
     git("add", ".")
-    git("-c", "user.name=t", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false", "commit", "-qm", "x")
+    git("-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "--no-verify", "-qm", "x")
     assert leftovers(json.loads(git("show", "HEAD:notebooks/x.ipynb"))) == []
     assert leftovers(json.loads((tmp_path / "notebooks" / "x.ipynb").read_text("utf-8"))) != []  # Datei bleibt
+
+
+def test_the_filter_names_a_broken_notebook_in_one_line():
+    done = subprocess.run(["python3", str(FILTER)], input="<<<<<<< HEAD\n", capture_output=True, text=True)
+    assert done.returncode == 1
+    assert "Traceback" not in done.stderr and "kein gültiges Notebook" in done.stderr
