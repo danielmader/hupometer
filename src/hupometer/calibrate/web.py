@@ -20,7 +20,7 @@ from urllib.parse import parse_qs, urlparse
 
 import numpy as np
 
-from ..tools.preview_server import FrameStore, encode_jpeg, host_allowed, read_post, stream_mjpeg
+from ..tools.preview_server import FrameStore, encode_jpeg, host_allowed, own_names, read_post, stream_mjpeg
 from ..video.detector import Detection
 from ..video.geometry import in_view, to_pixels
 from ..video.overlay import draw_overlay
@@ -65,6 +65,7 @@ class CalibrationWeb:
         }
         self.server = ThreadingHTTPServer((host, port), self._handler())
         self.server.daemon_threads = True
+        own_names()  # vor der ersten Anfrage, falls die Namensauflösung dauert
 
     @property
     def port(self) -> int:
@@ -368,8 +369,10 @@ function enterReview(s){
     'Fehlende Eingaben nachtragen, falsche mit ✕ oder der Rücktaste löschen. Dann „Auswerten“.';}
 function leaveReview(){
   review=false;playing=false;$('player').hidden=true;$('still').removeAttribute('src');
-  if(url){URL.revokeObjectURL(url);url=null;}
-  $('analyse').hidden=true;$('undo').hidden=true;$('grid').hidden=true;}
+  if(url){URL.revokeObjectURL(url);url=null;}}
+// Nach der Eingabe (auch nach Strg+C ohne Abspieler): nur noch Summen und Bericht
+function endInput(){
+  ['grid','undo','finish','analyse','hint','lasthead','last'].forEach(id=>{$(id).hidden=true;});}
 $('undo').onclick=()=>{if(review)del(vt);else post('/undo').then(()=>poll(false));};
 $('finish').onclick=()=>{if(confirm('Aufnahme beenden? Danach lassen sich Eingaben im Abspieler nachtragen.'))post('/finish').then(()=>poll(false));};
 $('analyse').onclick=()=>{if(confirm('Jetzt auswerten? Danach sind die Bilder gelöscht.'))post('/analyse').then(()=>poll(false));};
@@ -392,6 +395,7 @@ function poll(again){fetch('/status').then(r=>r.json()).then(s=>{
   $('state').textContent=texts[s.state]||s.state;
   if(s.state==='review'&&typeof s.duration==='number'){if(!review)enterReview(s);marks=s.marks;drawMarks();}
   else if(review)leaveReview();
+  if(['analyse','done','error'].includes(s.state))endInput();
   $('totals').innerHTML=INFO.directions.map((n,d)=>'<tr><td>'+esc(n)+'</td><td>'+s.human[d]+'</td><td>'+s.counted[d]+'</td></tr>').join('');
   if(!review&&s.state!=='done'&&s.state!=='error')
     $('last').innerHTML=s.labels.map(l=>'<tr><td>'+l.zeit+'</td><td>'+esc(l.richtung)+'</td><td>'+esc(l.typ)+'</td></tr>').join('');

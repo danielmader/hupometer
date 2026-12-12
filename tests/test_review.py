@@ -223,14 +223,14 @@ def test_host_check_accepts_the_names_of_this_computer_and_refuses_others(monkey
     def allowed(host):
         return preview_server.host_allowed(SimpleNamespace(headers={"Host": host}))
 
-    preview_server._own_names.cache_clear()
+    preview_server.own_names.cache_clear()
     try:
         for host in ("raspberrypi.local.", "raspberrypi.fritz.box:8080", "localhost.", "RASPBERRYPI:8080", "[::1]"):
             assert allowed(host), host
         for host in ("raspberrypi.boese.example", "fritz.box", "boese.example."):
             assert not allowed(host), host
     finally:
-        preview_server._own_names.cache_clear()  # keine Testnamen für spätere Tests
+        preview_server.own_names.cache_clear()  # keine Testnamen für spätere Tests
 
 
 def test_posts_to_a_foreign_host_name_are_refused(tmp_path):
@@ -265,3 +265,11 @@ def test_overlay_labels_stay_inside_the_image():
     canvas = _Canvas(np.full((240, 320, 3), 200, np.uint8))
     canvas.text("nach links", (10_000, 10_000))
     assert canvas.img[-3, -3].max() < 200  # Feld am rechten unteren Rand abgedunkelt
+
+
+def test_search_domains_of_the_home_network_name_the_pi_too():
+    from hupometer.tools.preview_server import search_domains
+
+    text = "# von der Fritzbox\nnameserver 192.168.178.1\nsearch fritz.box lan\ndomain heim.example\n"
+    assert search_domains(text) == ["fritz.box", "lan", "heim.example"]
+    assert search_domains("nameserver 1.1.1.1\n") == []

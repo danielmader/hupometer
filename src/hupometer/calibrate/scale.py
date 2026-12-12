@@ -5,9 +5,9 @@ gleich lang. Aus ihrer Länge im Bild ergibt sich der Maßstab. Das ist eine
 Annahme über die Autos am Standort, kein Messwert; vermessene Punkte auf der
 Straße bleiben genauer.
 
-Klassen: Die Grenzen liegen dort, wo sich die gemessenen Größen der als Rad,
-Auto bzw. Lkw/Bus markierten Fahrzeuge am besten trennen lassen. Nur bei
-Tag; nachts misst hupometer die Größe nicht.
+Klassen: Die Grenzen liegen dort, wo sich die gemessenen Größen der als
+Fahrrad oder Motorrad, Auto bzw. Lkw/Bus/Anhänger markierten Fahrzeuge am
+besten trennen lassen. Nur bei Tag; nachts misst hupometer die Größe nicht.
 """
 
 from __future__ import annotations

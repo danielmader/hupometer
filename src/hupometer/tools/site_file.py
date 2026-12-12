@@ -83,7 +83,9 @@ def _value_end(lines: list[str], start: int) -> tuple[int, str]:
 def _section_end(lines: list[str], start: int) -> int:
     """Erste Zeile nach dem Abschnitt, der in ``lines[start]`` beginnt. Zeilen
     eines Werts über mehrere Zeilen (z. B. ``[0.0, 6.0],``) zählen nicht als
-    neuer Abschnitt."""
+    neuer Abschnitt. Mehrzeilige Zeichenketten und Schlüssel mit Leerzeichen
+    erkennt das nicht; dann entsteht ein doppelter Schlüssel, ``load_config``
+    lehnt das Ergebnis ab, und die Datei bleibt unverändert."""
     i = start + 1
     while i < len(lines):
         if re.match(r"^\s*\[", lines[i]):

@@ -104,12 +104,29 @@ def _refuse(handler: BaseHTTPRequestHandler, status: HTTPStatus, text: str) -> N
     handler.wfile.write(body)
 
 
+def search_domains(resolv_conf: str) -> list[str]:
+    """Domänen aus ``search`` und ``domain`` einer ``/etc/resolv.conf``, z. B.
+    ``fritz.box``, die der Router per DHCP setzt."""
+    found: list[str] = []
+    for line in resolv_conf.splitlines():
+        parts = line.split("#", 1)[0].split()
+        if parts and parts[0] in ("search", "domain"):
+            found += [d.lower().rstrip(".") for d in parts[1:]]
+    return found
+
+
 @functools.cache
-def _own_names() -> frozenset[str]:
-    """Namen dieses Rechners; einmal ermittelt, weil ``getfqdn`` im Netz
-    nachfragen kann."""
+def own_names() -> frozenset[str]:
+    """Namen dieses Rechners, einmal ermittelt, weil ``getfqdn`` im Netz
+    nachfragen kann. ``getfqdn`` liefert auf einem Pi mit
+    ``127.0.1.1 raspberrypi`` in ``/etc/hosts`` nur den kurzen Namen; den
+    Namen im Heimnetz ergeben erst die Suchdomänen."""
     me = socket.gethostname().lower()
-    return frozenset({"localhost", me, me + ".local", socket.getfqdn().lower()})
+    try:
+        domains = search_domains(Path("/etc/resolv.conf").read_text("utf-8", errors="replace"))
+    except OSError:
+        domains = []
+    return frozenset({"localhost", me, me + ".local", socket.getfqdn().lower(), *(f"{me}.{d}" for d in domains)})
 
 
 def host_allowed(handler: BaseHTTPRequestHandler) -> bool:
@@ -123,7 +140,7 @@ def host_allowed(handler: BaseHTTPRequestHandler) -> bool:
         name = host[1 : host.find("]")]
     else:
         name = host.rsplit(":", 1)[0].rstrip(".")
-    if not host or name in _own_names():
+    if not host or name in own_names():
         return True
     try:
         ipaddress.ip_address(name)
@@ -312,6 +329,7 @@ class Preview:
             (self.host, self.port), make_handler(self.store, self._info, self._crop, self._apply)
         )
         server.daemon_threads = True
+        own_names()  # vor der ersten Anfrage, falls die Namensauflösung dauert
         threading.Thread(target=server.serve_forever, name="http", daemon=True).start()
         shown_host = self.host if self.host not in ("0.0.0.0", "") else "<IP-des-Pi>"
         log.info("Vorschau läuft: http://%s:%d/  (Beenden mit Strg+C)", shown_host, self.port)
