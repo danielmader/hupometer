@@ -85,3 +85,12 @@ def test_preview_clicks_are_converted_to_whole_image_coordinates():
 
     html = page({}, cropped({"top": 0.2, "bottom": 0.1, "left": 0.05, "right": 0.0}).crop)
     assert "const CROP={top:0.2,bottom:0.1,left:0.05,right:0.0};" in html
+
+
+@pytest.mark.parametrize("rotate, size", [(0, (320, 240)), (90, (320, 427)), (270, (320, 427))])
+def test_check_computes_the_size_the_detection_works_with(rotate, size):
+    """Gedreht um 90° ist das Kamerabild hochkant (2026-12-12: check rechnete quer)."""
+    from hupometer.config import load_config
+    from hupometer.tools.check import _process_size
+
+    assert _process_size(load_config(overrides={"video": {"rotate": rotate}}).video) == size

@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ..config import Config
+from ..config import Config, VideoConfig
 
 OK = "  [ OK ]"
 WARN = "  [WARN]"
@@ -85,9 +85,7 @@ class Checker:
         try:
             from ..video.geometry import GroundPlane, in_view, to_pixels
 
-            c = v.crop
-            w = v.process_width
-            h = round(w * v.capture_height * (1 - c.top - c.bottom) / (v.capture_width * (1 - c.left - c.right)))
+            w, h = _process_size(v)
             view = in_view(v)
             gp = GroundPlane(
                 to_pixels(view.speed.image_points, w, h), np.asarray(v.speed.world_points), v.speed.road_axis
@@ -178,6 +176,15 @@ class Checker:
             self._fail(str(exc))
         finally:
             src.close()
+
+
+def _process_size(v: VideoConfig) -> tuple[int, int]:
+    """Größe des Bildes, mit dem die Erkennung rechnet: ein Kamerabild durch
+    dieselbe Vorverarbeitung (Drehen, Zuschnitt, Verkleinern)."""
+    from ..video.detector import Preprocessor
+
+    image = Preprocessor(v)(np.zeros((v.capture_height, v.capture_width, 3), np.uint8))
+    return image.shape[1], image.shape[0]
 
 
 def run_check(cfg: Config, config_path: Path | None) -> int:

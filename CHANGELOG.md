@@ -13,6 +13,8 @@ Alle wichtigen Änderungen an diesem Projekt. Format nach
   Tempo- und Klassenvorschlag an „Unbekannter Schlüssel“.
 - `preview` und `calibrate` melden einen belegten Port mit einem kurzen
   Hinweis statt eines Tracebacks.
+- `hupometer check` rechnet bei um 90° oder 270° gedrehter Kamera mit dem
+  hochkant liegenden Bild (Pixel pro Meter an der Zähllinie).
 
 ## [0.2.0] - 2026-12-12
 
