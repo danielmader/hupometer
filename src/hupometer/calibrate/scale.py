@@ -22,7 +22,7 @@ import numpy as np
 from ..config import Config
 from ..video.counter import VehicleCounter
 from ..video.geometry import GroundPlane, full_points, in_view, to_pixels
-from .labels import Matching, Pair
+from .labels import CLASS_OF_KIND, Matching, Pair
 from .tune import with_changes
 
 #: Angenommene mittlere Länge eines Autos (m). Nachts liegen Scheinwerfer und
@@ -37,8 +37,6 @@ TOLERANCE = 0.1
 MIN_PER_CLASS = 3
 #: kürzeste halbe Kante des groben Trapezes (Pixel)
 MIN_EDGE_PX = 10
-#: Eingabetyp -> Klasse von hupometer
-CLASS_OF_KIND = {"rad": "zweirad", "motorrad": "zweirad", "auto": "pkw", "lkw_bus": "lkw_bus"}
 
 
 @dataclass

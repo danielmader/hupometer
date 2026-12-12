@@ -23,6 +23,7 @@ Mikrofon ─► FFT je 128 ms ─► Grundton + Harmonische ─► Ereignislogik
 | Funktion | Verfahren | Bemerkung |
 |---|---|---|
 | Fahrzeuge zählen, je Richtung | Hintergrundsubtraktion (OpenCV MOG2), Tracking, Zähllinie | kein neuronales Netz, läuft auf dem Pi 2 |
+| Wahlweise bei Tag: Erkennungsmodell | YOLOX-nano über OpenCV DNN, erkennt Auto, Bus, Lkw, Fahrrad, Motorrad | für Pi 4/5 oder PC, Modell wird mit `hupometer model-download` geladen ([Erkennungsmodell](docs/modell.md)) |
 | Geschwindigkeit | Homographie Bild → Fahrbahn aus 4 vermessenen Punkten, Ausgleichsgerade über die ganze Spur | statistisch brauchbar, kein Messgerät |
 | Größenklasse | Länge entlang der Fahrbahn (m) oder Fläche (px) | Zweirad / Pkw / Transporter / Lkw – grob |
 | Nachtmodus | Scheinwerfer und Rücklichter statt Bewegungsflecken, Umschalten nach Helligkeit | nachts ohne Größenklasse |
@@ -31,7 +32,7 @@ Mikrofon ─► FFT je 128 ms ─► Grundton + Harmonische ─► Ereignislogik
 | Abdeckung | Sekunden tatsächlich ausgewerteter Video-/Audiozeit je Intervall | zeigt Ausfälle und Lücken |
 
 **Nicht** möglich bzw. bewusst nicht vorgesehen: Kennzeichen lesen,
-Personen erkennen, Fahrzeugtypen per KI, gerichtsfeste
+Personen erkennen, gerichtsfeste
 Geschwindigkeitsmessung, Zuordnung einer Hupe zu einem Fahrzeug.
 
 ## Datenschutz durch Technik
@@ -40,8 +41,8 @@ Das System ist so gebaut, dass personenbezogene Daten gar nicht erst
 entstehen oder dauerhaft gespeichert werden:
 
 - Bilder werden direkt auf 320 px Breite verkleinert, im Arbeitsspeicher
-  analysiert und sofort verworfen. Kennzeichen und Gesichter sind bei dieser
-  Auflösung nicht lesbar.
+  analysiert und sofort verworfen, auch vom wahlweisen Erkennungsmodell.
+  Kennzeichen und Gesichter sind bei dieser Auflösung nicht lesbar.
 - Gehwege, Eingänge und Fenster lassen sich ganz abschneiden
   (`[video.crop]`): Diese Bereiche werden nie verarbeitet, nie angezeigt und
   nie gepuffert ([Zuschnitt](docs/justage.md#zuschnitt)).
@@ -95,6 +96,7 @@ Die vollständige Einrichtung mit Benutzer, Standortdatei und Dienst steht in
 | [Installation und Einrichtung](docs/installation.md) | Hardware, Montage, Installation auf dem Pi, Konfiguration |
 | [Kamera- und Mikrofon-Justage](docs/justage.md) | Vorschau, Auswertebereich, Zähllinie, Tempo-Kalibrierung, Hupenerkennung |
 | [Kalibrierung mit Eingaben](docs/kalibrierung.md) | Fahrzeuge eingeben, Genauigkeit messen, Einstellungen vorschlagen lassen |
+| [Erkennungsmodell](docs/modell.md) | YOLOX-nano bei Tag statt Bewegungserkennung (Pi 4/5 oder PC) |
 | [Betrieb und Auswertung](docs/betrieb.md) | systemd-Dienst, SD-Karte, Uhrzeit, Berichte, Fehlersuche |
 | [Genauigkeit, Grenzen und Leistung](docs/grenzen.md) | Wie genau die Zahlen sind, Bildrate auf dem Pi 2 |
 | [Entwicklung](docs/entwicklung.md) | Arbeiten am PC, Tests, Offline-Abstimmung, Projektstruktur |

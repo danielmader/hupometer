@@ -4,10 +4,15 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Sequence
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ..tools.site_file import toml_value
-from .labels import KIND_NAMES, Label, Matching
+from .labels import CLASS_OF_KIND, KIND_NAMES, Label, Matching
+
+if TYPE_CHECKING:
+    from .tune import Variant
+
+METHOD_NAMES = {"motion": "Bewegung", "model": "Modell"}
 
 
 def short(value: Any) -> str:
@@ -36,6 +41,38 @@ def matching_table(m: Matching, direction_names: Sequence[str]) -> list[str]:
         extra = sum(c.direction == d for c in m.extra)
         rows.append(f"  {name:<16}{hits + missed:>9}{hits + extra:>9}{hits:>9}{missed:>10}{extra:>12}")
     rows.append(f"  Übereinstimmung (F1): {m.score:.0%}")
+    hits, n = type_hits(m)
+    if n:
+        rows.append(f"  Typ richtig bei Tag: {hits} von {n}")
+    return rows
+
+
+def type_hits(m: Matching) -> tuple[int, int]:
+    """Treffer bei Tag, deren Klasse zum eingegebenen Typ passt, und alle
+    Treffer bei Tag; nur mit den Klassennamen der Standardkonfiguration."""
+    known = set(CLASS_OF_KIND.values())
+    day = [p for p in m.pairs if not p.count.night and p.count.vehicle_class in known]
+    return sum(CLASS_OF_KIND[p.label.kind] == p.count.vehicle_class for p in day), len(day)
+
+
+def variant_lines(variants: Sequence[Variant], origin: str) -> list[str]:
+    """Vergleich der Erkennungen: je Gruppe die Übereinstimmung nach ihrer
+    Abstimmung. ``origin``: woher die erste Gruppe stammt (live, Rohdaten)."""
+    rows = [
+        "Erkennung im Vergleich (Übereinstimmung F1 nach der Abstimmung; eine erneut ausgewertete "
+        "Variante gilt nur, wenn sie die unveränderte übertrifft):"
+    ]
+    for i, v in enumerate(variants):
+        name = METHOD_NAMES[v.config.video.detector.method]
+        if "video.detector.var_threshold" in v.changes:
+            name += f", var_threshold {short(v.changes['video.detector.var_threshold'])}"
+        where = origin if i == 0 else "erneut ausgewertet, unverändert" if v.control else "erneut ausgewertet"
+        if v.too_slow:
+            rows.append(f"  {name} ({where}): abgebrochen, zu langsam für die Bildrate, nicht vorgeschlagen")
+            continue
+        hits, n = type_hits(v.evaluation.matching)
+        typ = f" (Typ richtig bei Tag: {hits} von {n})" if n else ""
+        rows.append(f"  {name} ({where}): {v.score:.0%}{typ}")
     return rows
 
 

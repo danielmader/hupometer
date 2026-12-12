@@ -10,11 +10,11 @@ Stand: 2026-12-12
 - README aufgeteilt: Überblick im README, Anleitungen in `docs/`.
 - Lizenz (MIT), CHANGELOG, CI (ruff, pytest mit aktuellen Versionen und mit
   den Bookworm-Versionen), `uv.lock`.
-- 128 Tests laufen am PC grün, mit Python 3.13 und mit Python 3.11,
+- 166 Tests laufen am PC grün, mit Python 3.13 und mit Python 3.11,
   numpy 1.24.0, OpenCV 4.6.0.
 - Auf GitHub als öffentliches Repo `danielmader/hupometer` (Daniel hat es am
-  2026-12-12 veröffentlicht), Arbeit direkt auf `main` (Daniel, 2026-12-11:
-  vorerst kein `testing`). Version 0.2.0 mit Tag `v0.2.0` und Release.
+  2026-12-12 veröffentlicht). Bis 0.2.0 Arbeit direkt auf `main`; seit
+  dem Erkennungsmodell auf dem Zweig `testing` (Daniel, 2026-12-12). Version 0.2.0 mit Tag `v0.2.0` und Release.
   Regelsätze für `main` (2026-12-12): kein Force-Push, kein Löschen, für
   alle; Pull Request mit grüner CI (`lint`, `test`, `test-oldest`) und
   lineare Historie, Admins dürfen direkt pushen.
@@ -63,6 +63,17 @@ Stand: 2026-12-12
   Übereinstimmung 71 %, mit den vorgeschlagenen Einstellungen 77 %. Nach
   rechts zählte hupometer nur 6 von 12 eingegebenen Fahrzeugen (darunter
   4 Fahrräder). Die Sitzung ist für Aussagen zu kurz.
+- 15-Minuten-Kalibrierung an der DICOTA (2026-12-12 15:25, Tag, 100
+  Eingaben, Daniel im Abspieler): Übereinstimmung 81 %, mit den
+  Vorschlägen 84 %; „Typ richtig bei Tag“ nur 18 von 80 mit den
+  Standard-Größenklassen. Der Bericht der Sitzung selbst
+  (`TrafficCounting/test-daten/kalibrierung-2026-12-12-1525.txt`) ist
+  unvollständig: Die laufende Sitzung las die schon geänderte
+  `default.toml` mit `[video.model]` neu, und jede abgeänderte Einstellung
+  scheiterte an „Unbekannter Schlüssel“. Behoben (Standardwerte werden nur
+  einmal gelesen). Die Rohdaten sind mit `calibrate --data` neu
+  ausgewertet (`kalibrierung-2026-12-12-1719.txt`); die erneute Auswertung
+  der Bilder fehlt, die Bilder waren schon gelöscht.
 - Neue Tastenbelegung (Daniel, 2026-12-12): Zeigefinger auf Auto, Ziffern-
   oder Grundreihe, siehe `docs/kalibrierung.md`.
 - Erster Test mit der DICOTA am PC (2026-12-12, Tag, Standortdatei
@@ -74,14 +85,23 @@ Stand: 2026-12-12
   Überquerung in Fahrtrichtung. 20:28 hat damit 51 statt 53 Zählungen, und
   bei 478 s stimmt die Richtung jetzt (vorher „nach rechts“, das Auto fuhr
   nach links); 19:28 und 19:48 unverändert.
+- Erkennungsmodell YOLOX-nano (`src/hupometer/video/model.py`,
+  `docs/modell.md`; Daniel, 2026-12-12: YOLOX-nano, Download mit
+  Prüfsumme, nachts Lichter wie bisher, automatischer Vergleich in der
+  Kalibrierung). Geprüft: Dekodierung am Beispielbild von YOLOX mit
+  OpenCV 4.6 und 5.1 gleich (Auto und Fahrrad an den Stellen der
+  YOLOX-Demo); `hupometer run` mit dem echten Modell an einem synthetischen
+  Video, in dem das Auto aus diesem Bild zweimal durchs Bild fährt: 2
+  Zählungen, je Richtung eine. Zeit je Bild am PC (Ryzen 7 4750U): 10,5 ms
+  mit OpenCV 5.1, 37 ms mit 4.6.
 - 15-Minuten-Auswertung als Video: `TrafficCounting/aufnahmen/auswertung-2026-12-11-2028.mp4`
   (Werkzeug außerhalb des Repos; 53 Zählungen, Stichprobe stimmig).
 
 ## Offen
 
-- `hupometer calibrate` ist nie mit Kamera und einem Menschen an den Knöpfen
-  gelaufen (am 2026-12-11 war die DICOTA nicht angesteckt). Getestet sind
-  Weboberfläche und Ablauf über HTTP mit einer Videodatei.
+- Das Erkennungsmodell ist nie an einer echten Straße gelaufen und auf
+  keinem Raspberry Pi gemessen. Ob es besser zählt als die
+  Bewegungserkennung, zeigt erst eine Kalibrierung mit Eingaben bei Tag.
 - Auf dem Pi 2 sind Speicherbedarf (15 min etwa 170 MB Bildpuffer, am PC
   gemessen; Obergrenze 400 MB) und Dauer der Auswertung nicht gemessen.
 - Nie auf einem echten Raspberry Pi 2 mit Kamera und Mikrofon gelaufen. Die

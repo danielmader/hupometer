@@ -65,6 +65,23 @@ class JointEvaluation:
 
 
 @dataclass
+class Variant:
+    """Beste Abstimmung einer Gruppe von Sitzungen (live, Kontrolle oder
+    mit anderen Einstellungen erneut ausgewertet)."""
+
+    #: Einstellungen, mit denen die Daten entstanden sind (leer: wie konfiguriert)
+    changes: dict[str, Any]
+    control: bool
+    too_slow: bool
+    config: Config
+    evaluation: JointEvaluation
+
+    @property
+    def score(self) -> float:
+        return self.evaluation.score
+
+
+@dataclass
 class TuneResult:
     config: Config
     before: JointEvaluation
@@ -73,6 +90,8 @@ class TuneResult:
     recordings: list[Recording]
     #: geänderte Einstellungen: Pfad -> (vorher, nachher)
     changes: dict[str, tuple[Any, Any]] = field(default_factory=dict)
+    #: alle Gruppen in der Reihenfolge der Eingabe, die erste ist die Grundlage
+    variants: list[Variant] = field(default_factory=list)
 
 
 def get(config: Config, path: str) -> Any:
@@ -129,7 +148,7 @@ def search_space(config: Config, datasets: Sequence[Dataset]) -> list[tuple[str,
     sich auf die mitgeschriebenen Daten auswirken."""
     v = config.video
     space: list[tuple[str, list[Any]]] = []
-    if any(d.has_day for d in datasets):
+    if v.detector.method == "motion" and any(d.has_day for d in datasets):
         # kleinere Flächen hat mindestens eine Sitzung nicht mitgeschrieben
         floor = _area_floor(datasets)
         areas = _scaled(v.detector.min_area_px, (0.5, 0.75, 1.0, 1.5, 2.0))
@@ -214,7 +233,8 @@ def tune(config: Config, groups: Sequence[Sequence[Recording]]) -> TuneResult:
     """Sucht für jede Gruppe von Sitzungen die beste Einstellung und nimmt die
     beste insgesamt. Die erste Gruppe sind die Live-Daten (oder die
     Rohdatendateien); weitere Gruppen sind dieselben Sitzungen, erneut
-    ausgewertet mit anderem Hintergrundmodell. Bei Gleichstand gewinnt die
+    ausgewertet mit anderem Hintergrundmodell oder der anderen Erkennung
+    (Bewegung oder Erkennungsmodell). Bei Gleichstand gewinnt die
     erste Gruppe.
 
     Erneut ausgewertete Bilder sind JPEG-komprimiert und laufen ohne
@@ -223,18 +243,24 @@ def tune(config: Config, groups: Sequence[Sequence[Recording]]) -> TuneResult:
     first = with_changes(config, _changes(groups[0])) if _changes(groups[0]) else config
     before = evaluate_all(first, groups[0])
     results = []
+    variants = []
     for group in groups:
         start = with_changes(config, _changes(group)) if _changes(group) else config
         results.append((*_descend(start, group), group))
-    control = max((ev.score for _, ev, g in results if g[0].data.control), default=None)
+        data = group[0].data
+        variants.append(Variant(data.changes, data.control, data.too_slow, results[-1][0], results[-1][1]))
+    control = max((ev.score for _, ev, g in results if g[0].data.control and not g[0].data.too_slow), default=None)
     winner: tuple[Config, JointEvaluation, Sequence[Recording]] | None = None
     for cfg, ev, group in results:
-        if group[0].data.control or (_changes(group) and control is not None and ev.score <= control):
+        data = group[0].data
+        if data.control or data.too_slow or (_changes(group) and control is not None and ev.score <= control):
             continue
         if winner is None or ev.score > winner[1].score:
             winner = (cfg, ev, group)
     assert winner is not None
     cfg, ev, group = winner
-    paths = [p for p, _ in search_space(config, [r.data for r in group])] + list(_changes(group))
+    datasets = [r.data for r in group]
+    # die Gewinnerin kann mit einer anderen Erkennung andere Einstellungen abgestimmt haben
+    paths = dict.fromkeys([p for c in (config, cfg) for p, _ in search_space(c, datasets)] + list(_changes(group)))
     changes = {p: (get(config, p), get(cfg, p)) for p in paths if get(config, p) != get(cfg, p)}
-    return TuneResult(cfg, before, ev, list(group), changes)
+    return TuneResult(cfg, before, ev, list(group), changes, variants)

@@ -11,10 +11,28 @@ Alle wichtigen Änderungen an diesem Projekt. Format nach
 - Ein laufendes Programm liest `default.toml` nicht mehr neu. Wurde sie
   während einer Kalibrierung aktualisiert, scheiterten Abstimmung,
   Tempo- und Klassenvorschlag an „Unbekannter Schlüssel“.
+- Eingaben aus der Lernphase am Anfang einer Kalibrierung (im Abspieler
+  möglich) zählen nicht mehr als verpasste Fahrzeuge.
 - `preview` und `calibrate` melden einen belegten Port mit einem kurzen
   Hinweis statt eines Tracebacks.
 - `hupometer check` rechnet bei um 90° oder 270° gedrehter Kamera mit dem
   hochkant liegenden Bild (Pixel pro Meter an der Zähllinie).
+
+### Hinzugefügt
+
+- Erkennungsmodell YOLOX-nano für Pi 4/5 oder PC
+  (`[video.detector] method = "model"`, `[video.model]`): Bei Tag findet ein
+  neuronales Netz über OpenCV DNN die Fahrzeuge und nennt ihren Typ (Auto,
+  Bus, Lkw, Fahrrad, Motorrad); nachts zählen weiter die Lichter. Keine neue
+  Abhängigkeit. Siehe `docs/modell.md`.
+- Befehl `hupometer model-download`: lädt das Modell (Apache-2.0) von der
+  Release-Seite von YOLOX und legt es nur ab, wenn die SHA-256-Prüfsumme
+  stimmt. `hupometer check` zeigt Datei, Prüfsumme und Zeit je Bild.
+- `hupometer calibrate` vergleicht Bewegungserkennung und Modell an deinen
+  Eingaben, wenn die Modelldatei bereitliegt, und schlägt die andere
+  Erkennung vor, wenn sie besser zählt. Ein Modell, das langsamer rechnet,
+  als die Bilder der Aufnahme kamen, schlägt es nicht vor. Der Bericht
+  zeigt bei Tag auch, wie oft der Typ stimmte.
 
 ## [0.2.0] - 2026-12-12
 

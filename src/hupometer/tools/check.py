@@ -35,6 +35,8 @@ class Checker:
         self.check_database()
         if self.cfg.video.enabled:
             self.check_geometry()
+            if self.cfg.video.detector.method == "model":
+                self.check_model()
             self.check_camera()
         else:
             print("Video\n  [ -- ] deaktiviert")
@@ -102,6 +104,49 @@ class Checker:
                 print(f"{OK} {msg}")
         except Exception as exc:  # noqa: BLE001
             self._fail(f"Homographie: {exc}")
+
+    def check_model(self) -> None:
+        """Modelldatei vorhanden, Prüfsumme, Rechenzeit je Bild bei Tag
+        (Vorverarbeitung, Bewegungserkennung und Modell, wie im Betrieb)."""
+        print("Erkennungsmodell")
+        import hashlib
+        import threading
+        from dataclasses import replace
+
+        from ..config import ModelError
+        from ..video.model import MODEL_SHA256
+        from ..video.pipeline import VideoPipeline
+        from ..video.source import Frame
+
+        v = self.cfg.video
+        # bei Tag und ohne Lernphase, damit jedes gemessene Bild durchs Modell geht
+        day = replace(v, night=replace(v.night, mode="off"), detector=replace(v.detector, warmup_frames=0))
+        try:
+            # die Bildquelle wird nur angelegt, nicht geöffnet; die Bilder kommen von hier
+            pipe = VideoPipeline(day, lambda _ev: None, threading.Event())
+        except ModelError as exc:
+            self._fail(str(exc))
+            return
+        if hashlib.sha256(Path(v.model.path).read_bytes()).hexdigest() == MODEL_SHA256:
+            print(f"{OK} {v.model.path} (YOLOX-nano, Prüfsumme stimmt)")
+        else:
+            print(f"{WARN} {v.model.path}: Prüfsumme weicht ab, nicht das Modell von 'hupometer model-download'")
+        image = np.full((v.capture_height, v.capture_width, 3), 128, np.uint8)
+        runs = 5
+        try:
+            pipe.process_frame(Frame(image, 0.0))  # das erste Bild braucht länger
+            t0 = time.monotonic()
+            for i in range(runs):
+                pipe.process_frame(Frame(image, (i + 1) / 10))
+        except Exception as exc:  # noqa: BLE001 – die übrigen Prüfungen sollen trotzdem laufen
+            self._fail(f"Erkennung mit dem Modell gescheitert: {exc}")
+            return
+        ms = (time.monotonic() - t0) / runs * 1000
+        msg = f"{ms:.0f} ms pro Bild bei Tag, also höchstens {1000 / max(ms, 1e-3):.0f} Bilder pro Sekunde"
+        if v.max_fps > 0 and ms > 1000 / v.max_fps:
+            print(f"{WARN} {msg} – langsamer als video.max_fps = {v.max_fps:g}")
+        else:
+            print(f"{OK} {msg}")
 
     def check_camera(self) -> None:
         print("Kamera")

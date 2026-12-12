@@ -1,7 +1,8 @@
 """Rohdaten je Bild mitschreiben und die Zählung daraus nachspielen.
 
-Mitgeschrieben werden nur Zahlen: die Rahmen der bewegten Flächen (Tag) bzw.
-der Lichtpunkte bei mehreren Helligkeitsschwellen (Nacht). Daraus lässt sich
+Mitgeschrieben werden nur Zahlen: die Rahmen der bewegten Flächen oder, mit
+dem Erkennungsmodell, die Rahmen und Klassen der Fahrzeuge (Tag) bzw. der
+Lichtpunkte bei mehreren Helligkeitsschwellen (Nacht). Daraus lässt sich
 die Zählung mit anderen Einstellungen für Mindestfläche, Lichtschwelle,
 Gruppierung, Tracker und Zählfenster wiederholen, ohne die Bilder erneut
 auszuwerten.
@@ -52,6 +53,9 @@ class Dataset:
     changes: dict[str, Any] = field(default_factory=dict)
     control: bool = False
     area_floor: float = 0.0
+    #: beim erneuten Auswerten langsamer als die Bildrate der Aufnahme: Live
+    #: sähe diese Erkennung weniger Bilder, ihr Ergebnis gilt nicht
+    too_slow: bool = False
 
     @property
     def light_levels(self) -> list[int]:
@@ -75,6 +79,7 @@ class Recorder:
     def __init__(self, cfg: VideoConfig, levels: Sequence[int] = LIGHT_LEVELS):
         self.levels = sorted(set(levels) | {cfg.night.light_threshold})
         self.area_floor = cfg.detector.min_area_px * AREA_FLOOR
+        self.model = cfg.detector.method == "model"
         self.frames: list[FrameData] = []
         self.size: Optional[tuple[int, int]] = None
 
@@ -83,7 +88,10 @@ class Recorder:
         assert pipe.counter is not None and pipe.last_t is not None
         frame = FrameData(pipe.last_t, pipe.counter.night_mode)
         mask = pipe.detector.last_mask
-        if mask is not None and not pipe.detector.warming_up:
+        if not frame.night and self.model:
+            # die Rahmen, mit denen die Pipeline gezählt hat
+            frame.blobs = list(detections)
+        elif mask is not None and not pipe.detector.warming_up:
             if frame.night:
                 frame.spots = {lv: spots(image, mask, lv) for lv in self.levels}
             else:
@@ -126,13 +134,15 @@ def simulate(frames: Sequence[FrameData], cfg: VideoConfig, size: Optional[tuple
         counter.set_night_mode(f.night)
         if f.night:
             dets = lights.group(f.spots.get(cfg.night.light_threshold, []))
+        elif d.method == "model":
+            dets = list(f.blobs)
         else:
             dets = [b for b in f.blobs if b.area >= d.min_area_px and not (d.max_area_px and b.area > d.max_area_px)]
         counter.process(dets, [geometry.fully_visible(x, w, h) for x in dets], f.t)
     counter.finish()
     names = cfg.counting.direction_names
     counts = [
-        Count(ev.wall_time, names.index(ev.direction), ev.size, ev.speed_kmh, night, tr)
+        Count(ev.wall_time, names.index(ev.direction), ev.size, ev.speed_kmh, night, ev.vehicle_class, tr)
         for ev, tr, night in counter.counted
     ]
     return sorted(counts, key=lambda c: c.t)

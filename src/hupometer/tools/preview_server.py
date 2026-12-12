@@ -33,7 +33,7 @@ from urllib.parse import parse_qs, urlparse
 
 import numpy as np
 
-from ..config import Config, ConfigError, CropConfig
+from ..config import Config, ConfigError, CropConfig, ModelError
 from ..events import VehicleEvent
 from ..video.detector import Detection
 from ..video.overlay import draw_overlay
@@ -42,6 +42,9 @@ from ..video.source import OpenCVSource
 from .site_file import apply_points
 
 log = logging.getLogger(__name__)
+
+#: Abstand der Versuche, ein fehlendes oder defektes Erkennungsmodell zu laden
+MODEL_RETRY_S = 5.0
 
 BOUNDARY = b"--vzframe"
 
@@ -343,6 +346,7 @@ class Preview:
         signal.signal(signal.SIGINT, handler)
         signal.signal(signal.SIGTERM, handler)
 
+        model_error = ""
         try:
             while not self.stop.is_set():
                 try:
@@ -358,9 +362,18 @@ class Preview:
                     from dataclasses import replace
 
                     source = OpenCVSource(replace(self.cfg.video, source=self.video_file, backend="opencv"))
-                pipe = VideoPipeline(
-                    self.cfg.video, self._event, pipe_stop, source=source, frame_hook=self._hook, pace_files=True
-                )
+                try:
+                    pipe = VideoPipeline(
+                        self.cfg.video, self._event, pipe_stop, source=source, frame_hook=self._hook, pace_files=True
+                    )
+                except ModelError as exc:
+                    # neuer Versuch, auch wenn nur das Modell geladen wurde
+                    if str(exc) != model_error:
+                        log.error("%s – neuer Versuch alle %.0f s …", exc, MODEL_RETRY_S)
+                    model_error = str(exc)
+                    self.stop.wait(MODEL_RETRY_S)
+                    continue
+                model_error = ""
                 th = threading.Thread(target=pipe.run, name="video", daemon=True)
                 th.start()
                 changed = self._wait_for_change(mtime, pipe)

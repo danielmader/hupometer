@@ -19,6 +19,7 @@ Auswertebereich und Zähllinie.
 
 2. Im Browser `http://<IP-des-Pi>:8080/` öffnen, am PC oder am Handy.
 3. Warten, bis oben „Läuft“ steht. Vorher lernt hupometer den Hintergrund.
+   Eingaben aus dieser Zeit, auch im Abspieler, zählen nicht.
 4. Jedes Fahrzeug eingeben, **wenn es die rote Zähllinie überquert**:
 
    | Richtung 0 (linke Hand, linke Spalte) | Richtung 1 (rechte Hand, rechte Spalte) |
@@ -76,16 +77,23 @@ zählt, gilt nicht als Fehler.
 - **Vergleich:** Je Richtung zeigt der Bericht Eingaben, Zählungen,
   Treffer, verpasste Fahrzeuge und zusätzliche Zählungen. Die
   Übereinstimmung (F1) ist 100 %, wenn jedes Fahrzeug genau einmal gezählt
-  wurde und nichts dazu kam.
+  wurde und nichts dazu kam. „Typ richtig bei Tag“ zählt die Treffer, bei
+  denen die Klasse von hupometer zu deinem Typ passt (Auto `pkw`,
+  Lkw/Bus/Anhänger `lkw_bus`, Fahrrad und Motorrad `zweirad`).
 - **Einstellungen suchen:** hupometer spielt die Zählung mit anderen Werten
   nach und behält einen Wert nur, wenn er mehr Fahrzeuge richtig trifft.
-  Durchprobiert werden Mindestfläche, Tracker, Mindestlänge einer Spur und
-  nachts Lichtschwelle, Lichtgröße, Gruppierung und `vehicle_length_px`.
+  Durchprobiert werden Mindestfläche (nur bei Bewegungserkennung), Tracker,
+  Mindestlänge einer Spur und nachts Lichtschwelle, Lichtgröße, Gruppierung
+  und `vehicle_length_px`.
   Außerdem wertet es die Bilder mit einem empfindlicheren und einem
-  unempfindlicheren Hintergrundmodell (`var_threshold`) erneut aus, dazu
-  einmal mit unveränderten Einstellungen als Kontrolle. Ein anderes
+  unempfindlicheren Hintergrundmodell (`var_threshold`) erneut aus (mit dem
+  Erkennungsmodell nur, wenn die Sitzung Nachtbilder hat), dazu einmal mit
+  unveränderten Einstellungen als Kontrolle. Ein anderes
   Hintergrundmodell schlägt hupometer nur vor, wenn es besser zählt als
-  diese Kontrolle. Mit `--quick` entfällt das, und die Auswertung ist
+  diese Kontrolle. Liegt das [Erkennungsmodell](modell.md) bereit, wertet
+  hupometer die Bilder auch mit der jeweils anderen Erkennung aus
+  (Bewegung oder Modell) und zeigt den Vergleich im Abschnitt „Erkennung im
+  Vergleich“. Mit `--quick` entfällt das, und die Auswertung ist
   schneller fertig.
 - **Tempo-Maßstab:** Aus der Länge der Fahrzeuge, die du als Auto
   eingegeben hast, ergibt sich der Maßstab im Bild. Angenommen wird, dass
@@ -99,6 +107,8 @@ zählt, gilt nicht als Fehler.
   (Fahrrad, Motorrad), `pkw` (Auto) und `lkw_bus` dorthin, wo sich deine
   Eingaben am besten trennen. Nötig sind je mindestens 3 Fahrzeuge, und die
   Typen müssen sich nach Größe trennen lassen. Nachts gibt es keine Klassen.
+  Mit dem [Erkennungsmodell](modell.md) kommt der Typ bei Tag vom Modell;
+  dann schlägt hupometer keine Grenzen vor.
 
 Bei wenigen Fahrzeugen ist der Vorschlag nur so gut wie die Stichprobe. Am
 besten kalibrierst du zu einer Zeit mit regem Verkehr, und einmal bei Tag
@@ -153,7 +163,8 @@ den Vergleich je Sitzung und für alle zusammen.
 - Das Hintergrundmodell (`var_threshold`) stimmt nur die Live-Sitzung ab,
   weil dafür die Bilder nötig sind.
 - Die Sitzungen müssen dieselbe Bildgröße, denselben Auswertebereich,
-  dieselbe Zähllinie und dieselbe Drehung und Spiegelung haben; sonst
+  dieselbe Zähllinie, dieselbe Drehung und Spiegelung und dieselbe
+  Erkennung (`video.detector.method`) haben; sonst
   bricht hupometer mit einer Meldung ab.
 - Eine Sitzung ohne Eingaben wird nicht abgestimmt.
 

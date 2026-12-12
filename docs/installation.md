@@ -137,6 +137,10 @@ Das Programm prüft Python, numpy, OpenCV, Schreibrechte, Geometrie, Kamera
 (Bildrate, Auflösung) und Mikrofon (Pegel) und meldet Probleme mit einem
 Lösungshinweis.
 
+Auf einem Pi 4/5 oder PC kann bei Tag ein Erkennungsmodell statt der
+Bewegungserkennung zählen; es erkennt auch den Fahrzeugtyp
+([Erkennungsmodell](modell.md)).
+
 ## Konfiguration
 
 **Grundsatz:** Code und Standortparameter sind strikt getrennt.

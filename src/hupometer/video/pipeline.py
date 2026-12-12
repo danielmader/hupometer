@@ -19,6 +19,7 @@ from ..events import OperationTick
 from .counter import VehicleCounter
 from .detector import Detection, MotionDetector, Preprocessor
 from .geometry import in_view
+from .model import ModelDetector
 from .night import LightDetector, NightSwitch
 from .source import Frame, VideoSource, VideoSourceError, create_source
 
@@ -51,7 +52,12 @@ class VideoPipeline:
         self.frame_hook = frame_hook
         self.pace_files = pace_files  # Videodateien in Echtzeit abspielen (Vorschau)
         self.pre = Preprocessor(cfg)
+        # Die Bewegungserkennung läuft immer mit: Nachts braucht der
+        # Lichtdetektor ihre Maske, und ihr Hintergrund muss dann gelernt sein.
         self.detector = MotionDetector(self.cfg.detector, self.cfg.roi.polygon)
+        self.model = (
+            ModelDetector(self.cfg.model, self.cfg.roi.polygon) if self.cfg.detector.method == "model" else None
+        )
         self.night = NightSwitch(cfg.night)
         self.lights = LightDetector(cfg.night)
         self.counter: Optional[VehicleCounter] = None
@@ -127,9 +133,14 @@ class VideoPipeline:
             log.info("Verarbeitungsauflösung %dx%d", w, h)
 
         detections = self.detector.detect(image)
-        if self._update_night_mode(image, frame.t) and not self.detector.warming_up:
-            assert self.detector.last_mask is not None
-            detections = self.lights.detect(image, self.detector.last_mask)
+        if self._update_night_mode(image, frame.t):
+            if not self.detector.warming_up:
+                assert self.detector.last_mask is not None
+                detections = self.lights.detect(image, self.detector.last_mask)
+        elif self.model is not None and not self.detector.warming_up:
+            # erst nach der Lernphase, wie die Bewegungserkennung: So zählen
+            # beide ab demselben Bild, und die Kalibrierung vergleicht fair
+            detections = self.model.detect(image)
         complete = [self.detector.fully_visible(d, w, h) for d in detections]
         for ev in self.counter.process(detections, complete, frame.t):
             self.sink(ev)

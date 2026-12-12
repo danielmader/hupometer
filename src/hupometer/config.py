@@ -28,6 +28,11 @@ class ConfigError(ValueError):
     """Fehler in der Konfiguration."""
 
 
+class ModelError(RuntimeError):
+    """Erkennungsmodell fehlt, ist nicht lesbar oder kein YOLOX-Modell
+    (hier statt in ``video.model``, damit es sich ohne numpy fangen lässt)."""
+
+
 # ---------------------------------------------------------------------------
 # Datenmodell
 # ---------------------------------------------------------------------------
@@ -72,6 +77,7 @@ class RoiConfig:
 
 @dataclass(frozen=True)
 class DetectorConfig:
+    method: str
     history: int
     var_threshold: float
     detect_shadows: bool
@@ -82,6 +88,20 @@ class DetectorConfig:
     min_area_px: float
     max_area_px: float
     warmup_frames: int
+
+
+@dataclass(frozen=True)
+class ModelConfig:
+    path: str
+    input_size: int
+    score_threshold: float
+    nms_threshold: float
+    # Klasse der Standortdatei je erkanntem Typ; leer = nicht zählen
+    car: str
+    bus: str
+    truck: str
+    bicycle: str
+    motorcycle: str
 
 
 @dataclass(frozen=True)
@@ -153,6 +173,7 @@ class VideoConfig:
     reconnect_delay_s: float
     roi: RoiConfig
     detector: DetectorConfig
+    model: ModelConfig
     tracker: TrackerConfig
     counting: CountingConfig
     speed: SpeedConfig
@@ -378,6 +399,7 @@ def validate(cfg: Config) -> None:
         _check(len(v.roi.polygon) >= 3, "video.roi.polygon braucht mindestens 3 Punkte")
         _check_points(v.roi.polygon, "video.roi.polygon")
     d = v.detector
+    _check(d.method in {"motion", "model"}, "video.detector.method muss 'motion' oder 'model' sein")
     _check(d.blur_kernel == 0 or d.blur_kernel % 2 == 1, "video.detector.blur_kernel muss 0 oder ungerade sein")
     _check(d.morph_kernel >= 1, "video.detector.morph_kernel muss >= 1 sein")
     _check(d.min_area_px > 0, "video.detector.min_area_px muss > 0 sein")
@@ -410,6 +432,17 @@ def validate(cfg: Config) -> None:
     )
     finite = [m for m in maxima if m is not None]
     _check(finite == sorted(finite), "video.classify.classes: 'max'-Werte müssen aufsteigend sein")
+    m = v.model
+    _check(m.input_size >= 32 and m.input_size % 32 == 0, "video.model.input_size muss ein Vielfaches von 32 sein")
+    _check(0 < m.score_threshold < 1, "video.model.score_threshold muss zwischen 0 und 1 liegen")
+    _check(0 < m.nms_threshold < 1, "video.model.nms_threshold muss zwischen 0 und 1 liegen")
+    names = {k.name for k in c.classes}
+    for kind in ("car", "bus", "truck", "bicycle", "motorcycle") if v.detector.method == "model" else ():
+        target = getattr(m, kind)
+        _check(
+            target == "" or target in names,
+            f"video.model.{kind} = '{target}' ist keine Klasse aus video.classify.classes (leer = nicht zählen)",
+        )
     n = v.night
     _check(n.mode in {"auto", "on", "off"}, "video.night.mode muss 'auto', 'on' oder 'off' sein")
     _check(

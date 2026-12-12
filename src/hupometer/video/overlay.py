@@ -108,7 +108,7 @@ def draw_overlay(image: np.ndarray, detections: list[Detection], pipeline) -> np
             if v is not None:
                 label += f" {v:.0f} km/h"
             size = counter.estimate_size(tr.observations)
-            label += f" {counter.classify(size)} ({size:.1f} {unit})"
+            label += f" {counter.track_class(tr, size)} ({size:.1f} {unit})"
             x, y = cv.p((tr.last.det.x, tr.last.det.y))
             cv.text(label, (x, max(14, y - 5)), CYAN)
 
@@ -116,7 +116,8 @@ def draw_overlay(image: np.ndarray, detections: list[Detection], pipeline) -> np
     info = f"{pipeline.fps:4.1f} fps"
     if counter is not None and counter.night_mode:
         info += "  Nacht"
-    if pipeline.detector.warming_up:
+    night = counter is not None and counter.night_mode
+    if pipeline.detector.warming_up and (pipeline.model is None or night):
         info += "  lerne Hintergrund ..."
     if counter is not None:
         info += "  |  " + "   ".join(f"{k}: {v}" for k, v in counter.totals.items())

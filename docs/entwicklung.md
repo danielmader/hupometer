@@ -57,13 +57,14 @@ hupometer/
 ├── src/hupometer/
 │   ├── default.toml            ALLE Parameter mit Standardwerten
 │   ├── config.py               Laden, Mischen, Typprüfung, Plausibilität
-│   ├── cli.py                  Befehle run/preview/mic-test/check/report/show-config
+│   ├── cli.py                  Befehle run/preview/mic-test/calibrate/check/model-download/report/show-config
 │   ├── app.py                  Dauerbetrieb: Threads, Speichern, Signale
 │   ├── events.py               Ereignistypen (nur Zahlen)
 │   ├── timeutil.py             Intervallgrenzen in lokaler Zeit
 │   ├── video/
 │   │   ├── source.py           OpenCV/V4L2, Datei, picamera2
 │   │   ├── detector.py         Vorverarbeitung, MOG2, Konturen, Randprüfung
+│   │   ├── model.py            Erkennungsmodell YOLOX-nano (OpenCV DNN), Download
 │   │   ├── tracker.py          Zuordnung mit Bewegungsvorhersage
 │   │   ├── geometry.py         Linienkreuzung, Homographie
 │   │   ├── night.py            Nachtmodus: Lichter, Umschalten, Doppelzählungen
@@ -102,8 +103,11 @@ hupometer/
   `VideoSource` ableiten, in `create_source()` eintragen.
 - **Neue Audioquelle** (z. B. sounddevice): Klasse von `AudioSource` ableiten.
 - **Andere Erkennung** (z. B. ein neuronales Netz auf einem Pi 5 mit
-  AI-HAT): Ersatz für `MotionDetector.detect()`. Tracker, Zählung, Tempo und
-  Statistik bleiben unverändert, solange `Detection`-Objekte geliefert werden.
+  AI-HAT): Vorbild ist `ModelDetector` in `video/model.py`, eingebunden in
+  `VideoPipeline.process_frame()` über `video.detector.method`. Tracker,
+  Zählung, Tempo und Statistik bleiben unverändert, solange
+  `Detection`-Objekte geliefert werden; `Detection.label` trägt eine Klasse
+  aus `[video.classify]`.
 - **Neue Ereignisart:** Dataclass in `events.py`, Behandlung in
   `Aggregator.add()`, Tabelle/Upsert in `store.py`.
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import errno
+import http.client
 import json
 import logging
 import os
@@ -14,7 +15,7 @@ from pathlib import Path
 from typing import Optional
 
 from . import __version__
-from .config import Config, ConfigError, load_config, load_default_dict
+from .config import Config, ConfigError, ModelError, load_config, load_default_dict
 
 ENV_CONFIG = "HUPOMETER_CONFIG"
 DEFAULT_CONFIG = Path("/etc/hupometer/standort.toml")
@@ -86,6 +87,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     sub.add_parser("check", help="Konfiguration, Kamera, Mikrofon und Datenbank prüfen")
+
+    md = sub.add_parser(
+        "model-download", help="Erkennungsmodell YOLOX-nano laden und an der Prüfsumme prüfen (Pi 4/5 oder PC)"
+    )
+    md.add_argument("--to", help="Zieldatei (Standard: video.model.path der Standortdatei)")
 
     rp = sub.add_parser("report", help="Statistik auswerten (Terminal/CSV)")
     rp.add_argument(
@@ -198,6 +204,22 @@ def cmd_calibrate(args: argparse.Namespace, cfg: Config) -> int:
     return 0
 
 
+def cmd_model_download(args: argparse.Namespace, cfg: Config) -> int:
+    from .video import model
+
+    target = Path(args.to or cfg.video.model.path)
+    print(f"Lade {model.MODEL_URL}\nnach {target} …")
+    try:
+        model.download(model.MODEL_URL, model.MODEL_SHA256, target)
+    except (OSError, ValueError, http.client.HTTPException) as exc:
+        print(f"Fehler: {exc!r}", file=sys.stderr)
+        return 1
+    print("Fertig, Prüfsumme stimmt.")
+    if args.to and Path(args.to) != Path(cfg.video.model.path):
+        print(f'In der Standortdatei eintragen: [video.model] path = "{target}"')
+    return 0
+
+
 def cmd_mic_test(args: argparse.Namespace, path: Optional[Path]) -> int:
     from .tools.mic_test import MicTest
 
@@ -281,6 +303,8 @@ def main(argv: Optional[list[str]] = None) -> int:
             from .tools.check import run_check
 
             return run_check(cfg, path)
+        if args.command == "model-download":
+            return cmd_model_download(args, cfg)
         if args.command == "report":
             return cmd_report(args, cfg)
         if args.command == "show-config":
@@ -288,7 +312,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     except ConfigError as exc:
         print(f"Konfigurationsfehler: {exc}", file=sys.stderr)
         return 2
-    except FileNotFoundError as exc:
+    except (FileNotFoundError, ModelError) as exc:
         print(f"Fehler: {exc}", file=sys.stderr)
         return 1
     except OSError as exc:
