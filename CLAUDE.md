@@ -8,10 +8,12 @@ Aufbau des Codes und Erweiterungspunkte: `docs/entwicklung.md`.
 Nur Zahlen verlassen den Arbeitsspeicher. Bilder und Tonsamples werden im RAM
 ausgewertet und verworfen; Datenbank, Log und Ereignisse (`events.py`)
 enthalten nur Zählungen, Messwerte und Summen. Einzige Stelle, an der Bilder
-das Programm verlassen: der Live-Stream von `preview` und `calibrate` an den
-Browser, ohne Speichern. Einzige Stelle, an der Bilder länger im RAM bleiben:
-der Bildpuffer von `calibrate` (`calibrate/session.py`: höchstens 30 Minuten
-Aufnahme plus Auswertung, nach der Auswertung gelöscht; Daniel, 2026-12-11).
+das Programm verlassen: der Live-Stream von `preview` und `calibrate` und der
+Abspieler von `calibrate` an den Browser, ohne Speichern. Einzige Stelle, an
+der Bilder länger im RAM bleiben: der Bildpuffer von `calibrate`
+(`calibrate/session.py`: höchstens 30 Minuten Aufnahme, danach für den
+Abspieler höchstens 12 Stunden bis zur Auswertung, die ihn löscht; Daniel,
+2026-12-11 und 2026-12-12).
 Die Rohdaten von `calibrate` sind Zahlen, enthalten aber je Bild die Rahmen
 der Objekte, also Wege von Personen; `README.md` sagt das. Prüfe jede Änderung an
 Video, Audio, Log und Speicher gegen diese Zusage; `README.md`, Abschnitt

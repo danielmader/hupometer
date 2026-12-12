@@ -1,6 +1,6 @@
 # Stand
 
-Stand: 2026-12-11
+Stand: 2026-12-12
 
 ## Erledigt
 
@@ -10,7 +10,7 @@ Stand: 2026-12-11
 - README aufgeteilt: Überblick im README, Anleitungen in `docs/`.
 - Lizenz (MIT), CHANGELOG, CI (ruff, pytest mit aktuellen Versionen und mit
   den Bookworm-Versionen), `uv.lock`.
-- 112 Tests laufen am PC grün, mit Python 3.13 und mit Python 3.11,
+- 121 Tests laufen am PC grün, mit Python 3.13 und mit Python 3.11,
   numpy 1.24.0, OpenCV 4.6.0.
 - Auf GitHub als privates Repo `danielmader/hupometer`, Arbeit direkt auf
   `main` (Daniel, 2026-12-11: vorerst kein `testing`).
@@ -42,6 +42,16 @@ Stand: 2026-12-11
 - Vorschau schreibt geklickte Punkte per Knopf in die Standortdatei
   (Daniel, 2026-12-12). Am PC über HTTP gegen `standort-test.toml` geprüft;
   die Vorschau lud die Datei danach neu.
+- Abspieler der Kalibrierung (Daniel, 2026-12-12: ein Ablauf, Bilder höchstens
+  12 h nach der Aufnahme, im Abspieler nur Bild und Linie). Am PC mit einer
+  synthetischen Videodatei und einem Headless-Chromium durchgespielt:
+  abspielen, 2×, vorspulen, Eingabe nachtragen, löschen, auswerten.
+  Eingaben live und im Abspieler teilen sich eine Reaktionszeit; ob das bei
+  echten Eingaben reicht, ist offen. Ein Review mit frischem Kontext fand 8
+  Punkte (u. a. Abruf der Bilder durch fremde Webseiten per DNS-Rebinding,
+  Seite blieb nach einem Netzfehler stehen); alle behoben. Offen bleibt:
+  Jeder im selben Netz kann die Seite öffnen, solange `calibrate` läuft
+  (in `docs/kalibrierung.md` beschrieben, mit SSH-Tunnel als Ausweg).
 - Erster Test mit der DICOTA am PC (2026-12-12, Tag, Standortdatei
   `TrafficCounting/standort-test.toml`): 15 min Kalibrierung lief, aber ohne
   Eingaben; hupometer zählte 63 nach rechts, 50 nach links.

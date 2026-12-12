@@ -30,11 +30,22 @@ Alle wichtigen Änderungen an diesem Projekt. Format nach
   Tempo-Punkte“ schreiben geklickte Punkte direkt in die Standortdatei. Nur
   dieser Wert ändert sich; ungültige Werte werden nicht geschrieben.
 
+- Kalibrierung: Nach der Aufnahme zeigt die Seite einen Abspieler mit
+  Auswertebereich und Zähllinie (anhalten, ½×/1×/2×, 5 s zurück/vor,
+  Eingaben als Marken unter dem Bild). Eingaben lassen sich dort zur
+  Videozeit nachtragen und löschen; „Auswerten“ startet die Auswertung.
+  Ohne Auswertung löscht hupometer die Bilder nach 12 Stunden.
+
 ### Geändert
 
-- Die Vorschau zeigt das Bild höchstens 640 px breit statt bis zu 960 px.
+- Vorschau und Kalibrierung zeigen das Bild höchstens 640 px breit statt
+  bis zu 960 bzw. 800 px.
   Beschriftungen im Bild stehen auf einem abgedunkelten Feld und bleiben
   innerhalb des Bildes.
+- Kalibrierung: Der Knopf „Fertig“ heißt jetzt „Aufnahme beenden“ und führt
+  zum Abspieler. `Strg+C` wertet weiter sofort aus.
+- Vorschau und Kalibrierung beantworten nur Anfragen an eine IP-Adresse,
+  `localhost` oder den Namen des Rechners (Schutz gegen DNS-Rebinding).
 - Kameras unter `/dev/v4l/by-id/…` und anderen Pfaden unter `/dev/` öffnet
   hupometer jetzt ausdrücklich mit V4L2, wie schon `/dev/videoN`.
 

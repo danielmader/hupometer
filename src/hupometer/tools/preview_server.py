@@ -16,9 +16,11 @@ halten kann.
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import logging
 import signal
+import socket
 import threading
 import time
 from collections.abc import Callable
@@ -91,27 +93,48 @@ POST_HEADER = "X-Hupometer"
 MAX_BODY = 4096
 
 
+def _refuse(handler: BaseHTTPRequestHandler, status: HTTPStatus, text: str) -> None:
+    body = text.encode()
+    handler.close_connection = True
+    handler.send_response(status)
+    handler.send_header("Content-Type", "text/plain; charset=utf-8")
+    handler.send_header("Content-Length", str(len(body)))
+    handler.end_headers()
+    handler.wfile.write(body)
+
+
+def host_allowed(handler: BaseHTTPRequestHandler) -> bool:
+    """Nur Anfragen an eine IP-Adresse, ``localhost`` oder den Namen dieses
+    Rechners (auch mit ``.local``); sonst Fehlerantwort. Schützt gegen
+    DNS-Rebinding: Eine fremde Seite, deren Name auf den Pi zeigt, könnte
+    sonst im Browser Bilder abrufen."""
+    host = handler.headers.get("Host", "").strip().lower()
+    if host.startswith("["):  # [IPv6]:Port
+        name = host[1 : host.find("]")]
+    else:
+        name = host.rsplit(":", 1)[0]
+    me = socket.gethostname().lower()
+    if not host or name in ("localhost", me, me + ".local"):
+        return True
+    try:
+        ipaddress.ip_address(name)
+        return True
+    except ValueError:
+        _refuse(handler, HTTPStatus.FORBIDDEN, "unbekannter Rechnername")
+        return False
+
+
 def read_post(handler: BaseHTTPRequestHandler) -> Optional[bytes]:
     """Inhalt einer POST-Anfrage der eigenen Seite; sonst Fehlerantwort und None."""
-
-    def refuse(status: HTTPStatus, text: str) -> None:
-        body = text.encode()
-        handler.close_connection = True
-        handler.send_response(status)
-        handler.send_header("Content-Type", "text/plain; charset=utf-8")
-        handler.send_header("Content-Length", str(len(body)))
-        handler.end_headers()
-        handler.wfile.write(body)
-
     if handler.headers.get(POST_HEADER) != "1":
-        refuse(HTTPStatus.FORBIDDEN, "nur von der eigenen Seite")
+        _refuse(handler, HTTPStatus.FORBIDDEN, "nur von der eigenen Seite")
         return None
     try:
         length = int(handler.headers.get("Content-Length", 0))
         if not 0 <= length <= MAX_BODY:
             raise ValueError(length)
     except ValueError:
-        refuse(HTTPStatus.BAD_REQUEST, "ungültige Anfrage")
+        _refuse(handler, HTTPStatus.BAD_REQUEST, "ungültige Anfrage")
         return None
     return handler.rfile.read(length) if length else b""
 
@@ -130,6 +153,8 @@ def make_handler(
             log.debug("HTTP %s", fmt % args)
 
         def do_GET(self) -> None:  # noqa: N802
+            if not host_allowed(self):
+                return
             url = urlparse(self.path)
             view = parse_qs(url.query).get("view", ["overlay"])[0]
             if url.path == "/":
@@ -144,6 +169,8 @@ def make_handler(
                 self._send(HTTPStatus.NOT_FOUND, "text/plain", b"nicht gefunden")
 
         def do_POST(self) -> None:  # noqa: N802
+            if not host_allowed(self):
+                return
             if urlparse(self.path).path != "/apply":
                 self._send(HTTPStatus.NOT_FOUND, "text/plain", b"nicht gefunden")
                 return

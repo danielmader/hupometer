@@ -1,13 +1,16 @@
 """Ablauf einer Kalibrierung: aufnehmen, Eingaben sammeln, auswerten.
 
 Datenschutz: Die Bilder der Sitzung liegen nur als JPEG im Arbeitsspeicher
-(``FrameBuffer``), nie auf einem Datenträger. Sie werden nach der Auswertung
-gelöscht, spätestens beim Beenden des Programms. Gespeichert werden nur
-Zahlen: Eingaben, Rahmen der erkannten Objekte und der Bericht.
+(``FrameBuffer``), nie auf einem Datenträger. Nach der Aufnahme zeigt der
+Abspieler sie im Browser, damit Eingaben nachgetragen werden können. Gelöscht
+werden sie mit der Auswertung, spätestens ``HOLD_HOURS`` nach dem Ende der
+Aufnahme oder beim Beenden des Programms. Gespeichert werden nur Zahlen:
+Eingaben, Rahmen der erkannten Objekte und der Bericht.
 """
 
 from __future__ import annotations
 
+import bisect
 import gzip
 import json
 import logging
@@ -41,6 +44,13 @@ log = logging.getLogger(__name__)
 VAR_THRESHOLD_FACTORS = (0.6, 1.6)
 #: Längste Sitzung: begrenzt, wie lange Bilder im Arbeitsspeicher liegen
 MAX_MINUTES = 30.0
+#: Höchstens so lange nach der Aufnahme bleiben die Bilder für den Abspieler
+#: im Arbeitsspeicher, wenn niemand die Auswertung startet (Daniel, 2026-12-12)
+HOLD_HOURS = 12.0
+#: Löschen im Abspieler trifft die nächste Eingabe in diesem Abstand
+REMOVE_WINDOW_S = 2.0
+#: Die Seite rundet Videozeiten auf 0,01 s; so weit außerhalb gilt noch als Rand
+EDGE_S = 0.01
 #: Größter Bildpuffer. Der Pi 2 hat 1 GB Arbeitsspeicher; 15 Minuten
 #: Nachtszene bei 320 px Breite brauchten 171 MB (Messung 2026-12-11).
 MAX_BUFFER_MB = 400
@@ -82,6 +92,14 @@ class FrameBuffer:
     @property
     def nbytes(self) -> int:
         return self._nbytes
+
+    def jpeg_at(self, t: float) -> Optional[bytes]:
+        """Letztes Bild bis zum Zeitpunkt ``t`` (vor dem ersten: das erste)."""
+        items = self._items  # eine Liste; ``clear`` ersetzt sie, ändert sie nicht
+        if not items:
+            return None
+        i = bisect.bisect_right(items, t, key=lambda it: it[0])
+        return items[max(i - 1, 0)][1]
 
     def __iter__(self) -> Iterator[tuple[float, np.ndarray]]:
         import cv2
@@ -135,7 +153,8 @@ class Result:
 
 class CalibrationSession:
     """Eine Kalibrierung. Die Weboberfläche ruft ``add_key``, ``undo`` und
-    ``finish``; die Pipeline ruft ``hook`` für jedes Bild."""
+    ``finish``, im Abspieler auch ``remove_label``, ``frame_at`` und
+    ``start_analysis``; die Pipeline ruft ``hook`` für jedes Bild."""
 
     def __init__(self, config: Config, minutes: float, out_dir: Path, replay: bool = True):
         if not 0 < minutes <= MAX_MINUTES:
@@ -152,13 +171,16 @@ class CalibrationSession:
         self.live: list[Count] = []
         self.lock = threading.Lock()
         self.stop_capture = threading.Event()
-        self.state = "warmup"  # warmup, capture, analyse, done
+        self.analyse_now = threading.Event()
+        self.state = "warmup"  # warmup, capture, stopping, review, analyse, done, error
         self.progress = ""
         self.result: Optional[Result] = None
         self.started: Optional[datetime] = None
         self._t0: Optional[float] = None
         self._t_now: Optional[float] = None
         self._pipe: Optional[VideoPipeline] = None
+        #: wann der Abspieler die Bilder spätestens löscht
+        self.delete_at: Optional[datetime] = None
         self.preview: Optional[Preview] = None
         #: Hinweise zur Aufnahme für den Bericht
         self.notes: list[str] = []
@@ -207,22 +229,56 @@ class CalibrationSession:
     def elapsed(self) -> float:
         return 0.0 if self._t0 is None or self._t_now is None else self._t_now - self._t0
 
-    def add_key(self, key: str, t: Optional[float] = None) -> Optional[Label]:
-        """Eingabe zum Zeitpunkt des zuletzt verarbeiteten Bildes (oder ``t``)."""
+    #: Länge der Aufnahme in Sekunden (nach dem Ende der Aufnahme)
+    duration = elapsed
+
+    def add_key(self, key: str, at: Optional[float] = None) -> Optional[Label]:
+        """Eingabe. Während der Aufnahme zum zuletzt verarbeiteten Bild, im
+        Abspieler zur Videozeit ``at`` (Sekunden ab Beginn der Aufnahme)."""
         with self.lock:
-            if self.state != "capture":
+            if self.state == "capture" and at is None:
+                t = self._t_now
+            elif self.state == "review" and at is not None and self._t0 is not None:
+                if not -EDGE_S <= at <= self.elapsed + EDGE_S:
+                    return None
+                t = self._t0 + min(max(at, 0.0), self.elapsed)
+            else:
                 return None
-            at = self._t_now if t is None else t
-            if at is None:
+            if t is None:
                 return None
-            label = label_for_key(key, at)
+            label = label_for_key(key, t)
             if label is not None:
                 self.labels.append(label)
             return label
 
-    def undo(self) -> Optional[Label]:
+    def remove_label(self, at: float) -> Optional[Label]:
+        """Im Abspieler: löscht die Eingabe, die der Videozeit ``at`` am
+        nächsten liegt, höchstens ``REMOVE_WINDOW_S`` entfernt."""
         with self.lock:
-            return self.labels.pop() if self.labels else None
+            if self.state != "review" or self._t0 is None or not self.labels:
+                return None
+            t = self._t0 + at
+            nearest = min(self.labels, key=lambda lb: abs(lb.t - t))
+            if abs(nearest.t - t) > REMOVE_WINDOW_S:
+                return None
+            self.labels.remove(nearest)
+            return nearest
+
+    def frame_at(self, at: float) -> Optional[bytes]:
+        """Im Abspieler: gepuffertes Bild (JPEG) zur Videozeit ``at``."""
+        with self.lock:
+            if self.state != "review" or self._t0 is None:
+                return None
+            t = self._t0 + at
+        return self.buffer.jpeg_at(t)
+
+    def undo(self) -> Optional[Label]:
+        """Nimmt die letzte Eingabe zurück, nur während der Aufnahme; im
+        Abspieler löscht ``remove_label`` gezielt."""
+        with self.lock:
+            if self.state not in ("capture", "stopping") or not self.labels:
+                return None
+            return self.labels.pop()
 
     def pipeline(self, source: Optional[VideoSource] = None, pace_files: bool = False) -> VideoPipeline:
         return VideoPipeline(
@@ -250,6 +306,33 @@ class CalibrationSession:
     def finish(self) -> None:
         with self.lock:
             self._stop()
+
+    def review(self, hold_s: float = HOLD_HOURS * 3600) -> bool:
+        """Abspieler: wartet nach der Aufnahme auf ``start_analysis``. Kommt
+        sie nicht binnen ``hold_s``, werden die Bilder gelöscht; die Eingaben
+        bleiben für die Auswertung. False, wenn es keine Bilder gibt."""
+        with self.lock:
+            if not len(self.buffer) or self._t0 is None:
+                return False
+            self.delete_at = datetime.now() + timedelta(seconds=hold_s)
+            self.state = "review"
+        log.info(
+            "Aufnahme beendet. Eingaben im Browser nachtragen, dann 'Auswerten' (oder Strg+C). "
+            "Ohne Auswertung werden die Bilder am %s gelöscht.",
+            self.delete_at.strftime("%d.%m. um %H:%M Uhr"),
+        )
+        if not self.analyse_now.wait(hold_s):
+            self.buffer.clear()
+            log.info("Bildpuffer der Kalibrierung nach %.0f h ohne Auswertung gelöscht.", hold_s / 3600)
+            self.notes.append(
+                f"Die Bilder wurden nach {hold_s / 3600:g} Stunden ohne Auswertung gelöscht; "
+                "nur die Live-Daten ausgewertet."
+            )
+        return True
+
+    def start_analysis(self) -> None:
+        """Knopf "Auswerten" im Abspieler."""
+        self.analyse_now.set()
 
     def _stop(self) -> None:
         """Ende der Aufnahme; ab hier keine Eingaben und Bilder mehr (unter ``lock``)."""
@@ -304,7 +387,7 @@ class CalibrationSession:
         """Kontrolle und Varianten; danach wird der Bildpuffer gelöscht.
         Scheitert eine, entfallen alle: Varianten ohne Kontrolle wären nicht
         vergleichbar, und die Live-Daten reichen für die Auswertung."""
-        if not self.replay:
+        if not self.replay or self.buffer.closed:
             self.buffer.clear()
             return []
         base = self.config.video.detector.var_threshold

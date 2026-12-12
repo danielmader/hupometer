@@ -174,13 +174,17 @@ def cmd_calibrate(args: argparse.Namespace, cfg: Config) -> int:
         web.start()
         shown_host = args.host if args.host not in ("0.0.0.0", "") else "<IP-des-Pi>"
         log.info(
-            "Kalibrierung: http://%s:%d/ öffnen. Vorzeitig beenden mit 'Fertig' oder Strg+C.", shown_host, web.port
+            "Kalibrierung: http://%s:%d/ öffnen. Vorzeitig beenden mit 'Aufnahme beenden'; "
+            "Strg+C wertet sofort aus, ohne Abspieler.",
+            shown_host,
+            web.port,
         )
         try:
             session.capture(pipe)
+            session.review()
         except KeyboardInterrupt:
             pass  # capture() hat die Pipeline schon angehalten; ausgewertet wird trotzdem
-        log.info("Eingabe beendet, werte aus …")
+        log.info("Werte aus …")
         result = session.analyse()
     print(result.text)
     print("\nGespeichert:", *result.files, sep="\n  ")

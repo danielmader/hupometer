@@ -32,9 +32,29 @@ Auswertebereich und Zähllinie.
    `Rücktaste` bzw. „Letzte Eingabe zurück“ löscht die letzte Eingabe.
    Fußgänger gibst du nicht ein. Zählt hupometer einen Fußgänger mit,
    erscheint er im Bericht als zusätzliche Zählung.
-5. Nach der eingestellten Zeit oder mit „Fertig“ wertet hupometer aus. Der
-   Bericht erscheint im Browser und im Terminal.
-6. Den Vorschlag (`kalibrierung-….toml`) prüfen und die Werte in die
+   Du musst nicht live eingeben: Verpasstes trägst du danach im Abspieler
+   nach (Schritt 5).
+5. Nach der eingestellten Zeit oder mit „Aufnahme beenden“ zeigt die Seite
+   den **Abspieler**: die Aufnahme mit Auswertebereich und Zähllinie, ohne
+   Erkennung. Unter dem Bild markiert die Leiste deine Eingaben.
+
+   | Taste | Wirkung |
+   |---|---|
+   | Leertaste | abspielen / anhalten |
+   | `←` `→` | 5 s zurück / vor |
+   | `1`, `2`, `3`, `4` und `0`, `9`, `8`, `7` | Eingabe zum gezeigten Bild, wie oben |
+   | `Rücktaste` | die Eingabe löschen, die dem gezeigten Bild am nächsten liegt (höchstens 2 s entfernt) |
+
+   Tempo ½×, 1× oder 2× wählst du mit den Knöpfen; ✕ in der Liste löscht
+   eine Eingabe. Drücke wie live, wenn ein Fahrzeug die Linie überquert:
+   hupometer rechnet für alle Eingaben einer Sitzung mit einer gemeinsamen
+   Reaktionszeit.
+6. „Auswerten“ startet die Auswertung; danach sind die Bilder gelöscht. Der
+   Bericht erscheint im Browser und im Terminal. Startet niemand die
+   Auswertung, löscht hupometer die Bilder nach 12 Stunden und wertet nur
+   die Eingaben und Live-Daten aus; die Seite nennt die Uhrzeit. `Strg+C`
+   im Terminal wertet sofort aus, ohne Abspieler.
+7. Den Vorschlag (`kalibrierung-….toml`) prüfen und die Werte in die
    Standortdatei übernehmen. Dann den Dienst wieder starten.
 
 Eine kleine Verzögerung beim Drücken ist kein Problem: hupometer misst
@@ -132,14 +152,24 @@ den Vergleich je Sitzung und für alle zusammen.
 ## Datenschutz
 
 Während der Kalibrierung hält hupometer die Bilder der Sitzung (320 px
-breit, JPEG) im Arbeitsspeicher, damit es sie mit anderen Einstellungen
-erneut auswerten kann. Sie werden nie auf einen Datenträger geschrieben und
-nach der Auswertung gelöscht, spätestens beim Beenden des Programms. Bei
+breit, JPEG) im Arbeitsspeicher, für den Abspieler und um sie mit anderen
+Einstellungen erneut auszuwerten. Sie werden nie auf einen Datenträger
+geschrieben. Der Abspieler schickt sie nur an einen Browser, der die Seite
+öffnet. Gelöscht werden sie mit der Auswertung, spätestens 12 Stunden nach dem Ende
+der Aufnahme oder beim Beenden des Programms. Bei
 15 Minuten sind das etwa 170 MB (gemessen an einer Nachtaufnahme). Die
 Aufnahme dauert deshalb höchstens 30 Minuten, und der Puffer fasst
 höchstens 400 MB; ist er voll, endet die Aufnahme früher, und der Bericht
-sagt das. Die Bilder bleiben also höchstens 30 Minuten plus die Dauer der
-Auswertung im Arbeitsspeicher.
+sagt das. Die Bilder bleiben also höchstens 30 Minuten Aufnahme plus
+12 Stunden plus die Dauer der Auswertung im Arbeitsspeicher.
+
+Solange `hupometer calibrate` läuft, kann jeder im selben Netz die Seite
+öffnen, auch den Abspieler. Seiten anderer Webseiten im Browser bekommen
+keine Bilder: hupometer beantwortet nur Anfragen an eine IP-Adresse,
+`localhost` oder den Namen des Pi. Soll nur der Pi selbst die Seite
+anbieten, starte mit `--host 127.0.0.1` und öffne sie über einen
+SSH-Tunnel (`ssh -L 8080:localhost:8080 <pi>`, dann
+`http://localhost:8080/`).
 
 Gespeichert werden nur Zahlen. Die Rohdaten enthalten aber je Bild die
 Rahmen der erkannten Objekte (Lage und Größe im Bild). Daraus lassen sich
