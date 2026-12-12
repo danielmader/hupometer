@@ -12,6 +12,7 @@ from __future__ import annotations
 import copy
 import dataclasses
 import difflib
+import functools
 import tomllib
 import types
 import typing
@@ -206,6 +207,14 @@ class Config:
 
 
 def load_default_dict() -> dict[str, Any]:
+    """Standardwerte als Kopie. Gelesen wird die Datei nur einmal: Ein
+    laufendes Programm behält die Standardwerte seines Starts, auch wenn
+    ``default.toml`` inzwischen zu neuerem Code passt (Update im Betrieb)."""
+    return copy.deepcopy(_default_dict())
+
+
+@functools.cache
+def _default_dict() -> dict[str, Any]:
     text = resources.files("hupometer").joinpath("default.toml").read_text("utf-8")
     return tomllib.loads(text)
 

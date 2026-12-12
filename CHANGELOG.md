@@ -6,6 +6,12 @@ Alle wichtigen Änderungen an diesem Projekt. Format nach
 
 ## [Unreleased]
 
+### Behoben
+
+- Ein laufendes Programm liest `default.toml` nicht mehr neu. Wurde sie
+  während einer Kalibrierung aktualisiert, scheiterten Abstimmung,
+  Tempo- und Klassenvorschlag an „Unbekannter Schlüssel“.
+
 ## [0.2.0] - 2026-12-12
 
 Erste veröffentlichte Version.
