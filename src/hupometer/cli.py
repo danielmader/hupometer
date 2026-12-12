@@ -91,7 +91,9 @@ def build_parser() -> argparse.ArgumentParser:
     md = sub.add_parser(
         "model-download", help="Erkennungsmodell YOLOX-nano laden und an der Prüfsumme prüfen (Pi 4/5 oder PC)"
     )
-    md.add_argument("--to", help="Zieldatei (Standard: video.model.path der Standortdatei)")
+    md.add_argument(
+        "--to", help="Zieldatei (Standard: video.model.path); ein anderer Pfad wird in die Standortdatei eingetragen"
+    )
 
     rp = sub.add_parser("report", help="Statistik auswerten (Terminal/CSV)")
     rp.add_argument(
@@ -204,19 +206,33 @@ def cmd_calibrate(args: argparse.Namespace, cfg: Config) -> int:
     return 0
 
 
-def cmd_model_download(args: argparse.Namespace, cfg: Config) -> int:
+def cmd_model_download(args: argparse.Namespace, cfg: Config, path: Optional[Path]) -> int:
+    from .tools.site_file import toml_value, write_value
     from .video import model
 
-    target = Path(args.to or cfg.video.model.path)
-    print(f"Lade {model.MODEL_URL}\nnach {target} …")
+    target = Path(args.to).resolve() if args.to else Path(cfg.video.model.path)
+    if model.matches(target, model.MODEL_SHA256):
+        print(f"{target} ist schon vorhanden, Prüfsumme stimmt.")
+    else:
+        print(f"Lade {model.MODEL_URL}\nnach {target} …")
+        try:
+            model.download(model.MODEL_URL, model.MODEL_SHA256, target)
+        except (OSError, ValueError, http.client.HTTPException) as exc:
+            print(f"Fehler: {exc!r}", file=sys.stderr)
+            return 1
+        print("Fertig, Prüfsumme stimmt.")
+    if Path(cfg.video.model.path).resolve() == target.resolve():
+        return 0
+    line = f"[video.model] path = {toml_value(str(target))}"
+    if path is None:
+        print(f"Keine Standortdatei; dort eintragen: {line}")
+        return 0
     try:
-        model.download(model.MODEL_URL, model.MODEL_SHA256, target)
-    except (OSError, ValueError, http.client.HTTPException) as exc:
-        print(f"Fehler: {exc!r}", file=sys.stderr)
-        return 1
-    print("Fertig, Prüfsumme stimmt.")
-    if args.to and Path(args.to) != Path(cfg.video.model.path):
-        print(f'In der Standortdatei eintragen: [video.model] path = "{target}"')
+        write_value(path, "video.model", "path", str(target))
+    except (OSError, ConfigError) as exc:
+        print(f"Konnte den Pfad nicht eintragen ({exc}); in {path} eintragen: {line}")
+        return 0
+    print(f"In {path} eingetragen: {line}")
     return 0
 
 
@@ -304,7 +320,7 @@ def main(argv: Optional[list[str]] = None) -> int:
 
             return run_check(cfg, path)
         if args.command == "model-download":
-            return cmd_model_download(args, cfg)
+            return cmd_model_download(args, cfg, path)
         if args.command == "report":
             return cmd_report(args, cfg)
         if args.command == "show-config":

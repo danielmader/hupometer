@@ -1,6 +1,7 @@
 """Erkennungsmodell (YOLOX-nano) statt Bewegungserkennung bei Tag."""
 
 import hashlib
+import os
 
 import numpy as np
 import pytest
@@ -303,18 +304,87 @@ def test_calibration_compares_with_the_model_when_the_file_is_there(tmp_path, mo
 # ------------------------------------------------------------ Kommandos
 
 
-def test_model_download_command_loads_to_the_configured_place(tmp_path, monkeypatch, capsys):
-    from hupometer import cli
+def fake_download(monkeypatch, content=b"modell"):
+    """Download ohne Netz: schreibt ``content`` und merkt sich die Aufrufe;
+    die Prüfsumme passt zu ``content``."""
     from hupometer.video import model
 
     calls = []
-    monkeypatch.setattr(model, "download", lambda url, sha, target: calls.append((url, sha, target)))
+
+    def download(url, sha, target):
+        calls.append((url, sha, target))
+        target.write_bytes(content)
+
+    monkeypatch.setattr(model, "download", download)
+    monkeypatch.setattr(model, "MODEL_SHA256", hashlib.sha256(content).hexdigest())
+    return calls
+
+
+def test_model_download_loads_to_the_configured_place(tmp_path, monkeypatch):
+    from hupometer import cli
+    from hupometer.video import model
+
+    calls = fake_download(monkeypatch)
     site = tmp_path / "standort.toml"
     site.write_text(f'[video.model]\npath = "{tmp_path / "m.onnx"}"\n', encoding="utf-8")
     assert cli.main(["-c", str(site), "model-download"]) == 0
     assert calls == [(model.MODEL_URL, model.MODEL_SHA256, tmp_path / "m.onnx")]
-    assert cli.main(["-c", str(site), "model-download", "--to", str(tmp_path / "x.onnx")]) == 0
-    assert calls[-1][2] == tmp_path / "x.onnx"
+
+
+def test_model_download_enters_the_path_and_loads_only_once(tmp_path, monkeypatch, capsys):
+    from hupometer import cli
+
+    calls = fake_download(monkeypatch)
+    site = tmp_path / "standort.toml"
+    site.write_text('# Mein Standort\n[site]\nname = "Test"  # bleibt\n', encoding="utf-8")
+    target = tmp_path / "x.onnx"
+    assert cli.main(["-c", str(site), "model-download", "--to", str(target)]) == 0
+    assert load_config(site).video.model.path == str(target)
+    assert "# Mein Standort" in site.read_text("utf-8") and "# bleibt" in site.read_text("utf-8")
+    assert "eingetragen" in capsys.readouterr().out
+    # zweite Standortdatei: dieselbe Modelldatei, kein zweiter Download
+    other = tmp_path / "zweiter.toml"
+    other.write_text("", encoding="utf-8")
+    assert cli.main(["-c", str(other), "model-download", "--to", str(target)]) == 0
+    assert len(calls) == 1 and load_config(other).video.model.path == str(target)
+    assert "schon vorhanden" in capsys.readouterr().out
+
+
+def test_model_download_leaves_the_same_path_alone(tmp_path, monkeypatch, capsys):
+    from hupometer import cli
+
+    fake_download(monkeypatch)
+    monkeypatch.chdir(tmp_path)
+    site = tmp_path / "standort.toml"
+    text = '[video.model]\npath = "modelle/m.onnx"\n'
+    site.write_text(text, encoding="utf-8")
+    (tmp_path / "modelle").mkdir()
+    assert cli.main(["-c", str(site), "model-download", "--to", "modelle/m.onnx"]) == 0
+    assert site.read_text("utf-8") == text and "eingetragen" not in capsys.readouterr().out
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root darf auch in gesperrte Ordner schreiben")
+def test_model_download_only_hints_when_it_cannot_enter_the_path(tmp_path, monkeypatch, capsys):
+    from hupometer import cli
+
+    fake_download(monkeypatch)
+    monkeypatch.delenv(cli.ENV_CONFIG, raising=False)
+    monkeypatch.setattr(cli, "DEFAULT_CONFIG", tmp_path / "fehlt.toml")
+    target = tmp_path / "x.onnx"
+    assert cli.main(["model-download", "--to", str(target)]) == 0
+    assert f'path = "{target}"' in capsys.readouterr().out
+    locked = tmp_path / "gesperrt"
+    locked.mkdir()
+    site = locked / "standort.toml"
+    site.write_text("", encoding="utf-8")
+    locked.chmod(0o555)
+    try:
+        assert cli.main(["-c", str(site), "model-download", "--to", str(target)]) == 0
+    finally:
+        locked.chmod(0o755)
+    out = capsys.readouterr().out
+    assert "nicht eintragen" in out and f'path = "{target}"' in out
+    assert site.read_text("utf-8") == ""
 
 
 def test_run_without_model_file_names_the_download_command(tmp_path, capsys):

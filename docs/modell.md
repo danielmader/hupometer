@@ -45,8 +45,12 @@ als `video.max_fps` erlaubt, warnt `hupometer check`, und die Bildrate sinkt.
    sudo -u hupometer hupometer model-download
    ```
 
-   Mit `--to DATEI` lädt er an einen anderen Ort. Dann trägst du den Pfad
-   als `path` unter `[video.model]` in die Standortdatei ein.
+   Mit `--to DATEI` lädt er an einen anderen Ort und trägt den Pfad unter
+   `[video.model]` in die Standortdatei ein (`-c` oder die übliche). Liegt
+   die Datei dort schon mit richtiger Prüfsumme, lädt er nicht noch einmal;
+   für eine zweite Standortdatei also einfach mit deren `-c` aufrufen. Zum
+   Eintragen braucht er Schreibrechte im Ordner der Standortdatei; fehlen
+   sie, zeigt er die Zeile zum Eintragen.
 
 2. In der Standortdatei einschalten:
 

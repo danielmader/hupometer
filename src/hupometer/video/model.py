@@ -126,6 +126,11 @@ class ModelDetector:
         return [d for d in found if cv2.pointPolygonTest(roi, (float(d.centroid[0]), float(d.centroid[1])), False) >= 0]
 
 
+def matches(path: Path, sha256: str) -> bool:
+    """Liegt unter ``path`` eine Datei mit dieser Prüfsumme?"""
+    return path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == sha256
+
+
 def download(url: str, sha256: str, target: Path) -> None:
     """Lädt die Modelldatei und legt sie nur ab, wenn die Prüfsumme stimmt."""
     target.parent.mkdir(parents=True, exist_ok=True)

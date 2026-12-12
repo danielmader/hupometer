@@ -109,12 +109,11 @@ class Checker:
         """Modelldatei vorhanden, Prüfsumme, Rechenzeit je Bild bei Tag
         (Vorverarbeitung, Bewegungserkennung und Modell, wie im Betrieb)."""
         print("Erkennungsmodell")
-        import hashlib
         import threading
         from dataclasses import replace
 
         from ..config import ModelError
-        from ..video.model import MODEL_SHA256
+        from ..video.model import MODEL_SHA256, matches
         from ..video.pipeline import VideoPipeline
         from ..video.source import Frame
 
@@ -127,7 +126,7 @@ class Checker:
         except ModelError as exc:
             self._fail(str(exc))
             return
-        if hashlib.sha256(Path(v.model.path).read_bytes()).hexdigest() == MODEL_SHA256:
+        if matches(Path(v.model.path), MODEL_SHA256):
             print(f"{OK} {v.model.path} (YOLOX-nano, Prüfsumme stimmt)")
         else:
             print(f"{WARN} {v.model.path}: Prüfsumme weicht ab, nicht das Modell von 'hupometer model-download'")
