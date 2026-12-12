@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import errno
 import json
 import logging
 import os
@@ -289,6 +290,15 @@ def main(argv: Optional[list[str]] = None) -> int:
         return 2
     except FileNotFoundError as exc:
         print(f"Fehler: {exc}", file=sys.stderr)
+        return 1
+    except OSError as exc:
+        if exc.errno != errno.EADDRINUSE or args.command not in ("preview", "calibrate"):
+            raise
+        print(
+            f"Fehler: Port {args.port} ist belegt – läuft noch 'hupometer preview' oder 'calibrate'? "
+            "Das Programm beenden oder einen anderen Port mit --port wählen.",
+            file=sys.stderr,
+        )
         return 1
     except KeyboardInterrupt:
         return 130
