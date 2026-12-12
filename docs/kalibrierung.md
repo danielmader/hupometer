@@ -21,14 +21,16 @@ Auswertebereich und Zähllinie.
 3. Warten, bis oben „Läuft“ steht. Vorher lernt hupometer den Hintergrund.
 4. Jedes Fahrzeug eingeben, **wenn es die rote Zähllinie überquert**:
 
-   | Richtung 0 (Pfeil im Kopf der linken Spalte) | Richtung 1 (rechte Spalte) |
+   | Richtung 0 (linke Hand, linke Spalte) | Richtung 1 (rechte Hand, rechte Spalte) |
    |---|---|
-   | `1` Auto | `0` Auto |
-   | `2` Rad | `9` Rad |
-   | `3` Lkw/Bus | `8` Lkw/Bus |
-   | `4` Motorrad | `7` Motorrad |
+   | `4` oder `F` Auto | `7` oder `J` Auto |
+   | `3` oder `D` Lkw, Bus, Fahrzeug mit Anhänger | `8` oder `K` Lkw, Bus, Fahrzeug mit Anhänger |
+   | `2` oder `S` Fahrrad | `9` oder `L` Fahrrad |
+   | `1` oder `A` Motorrad | `0` oder `Ö` Motorrad |
 
-   Am PC mit den Zifferntasten, am Handy mit den Knöpfen.
+   Die Zeigefinger liegen auf Auto, die anderen Typen folgen nach außen.
+   Am PC mit der Ziffernreihe oder der Grundreihe, am Handy mit den Knöpfen.
+   Den Pfeil der Richtung zeigt der Kopf jeder Spalte.
    `Rücktaste` bzw. „Letzte Eingabe zurück“ löscht die letzte Eingabe.
    Fußgänger gibst du nicht ein. Zählt hupometer einen Fußgänger mit,
    erscheint er im Bericht als zusätzliche Zählung.
@@ -42,7 +44,7 @@ Auswertebereich und Zähllinie.
    |---|---|
    | Leertaste | abspielen / anhalten |
    | `←` `→` | 5 s zurück / vor |
-   | `1`, `2`, `3`, `4` und `0`, `9`, `8`, `7` | Eingabe zum gezeigten Bild, wie oben |
+   | Tasten wie oben | Eingabe zum gezeigten Bild |
    | `Rücktaste` | die Eingabe löschen, die dem gezeigten Bild am nächsten liegt (höchstens 2 s entfernt) |
 
    Tempo ½×, 1× oder 2× wählst du mit den Knöpfen; ✕ in der Liste löscht
@@ -88,7 +90,7 @@ zählt, gilt nicht als Fehler.
   wirken. Nötig sind mindestens 5 Autos. Genauer bleiben vermessene Punkte
   ([Geschwindigkeit kalibrieren](justage.md#geschwindigkeit-kalibrieren)).
 - **Klassengrenzen:** Bei Tag legt hupometer die Grenzen zwischen `zweirad`
-  (Rad, Motorrad), `pkw` (Auto) und `lkw_bus` dorthin, wo sich deine
+  (Fahrrad, Motorrad), `pkw` (Auto) und `lkw_bus` dorthin, wo sich deine
   Eingaben am besten trennen. Nötig sind je mindestens 3 Fahrzeuge, und die
   Typen müssen sich nach Größe trennen lassen. Nachts gibt es keine Klassen.
 

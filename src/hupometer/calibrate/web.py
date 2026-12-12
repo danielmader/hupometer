@@ -1,7 +1,8 @@
 """Weboberfläche der Kalibrierung: Kamerabild, Eingabeknöpfe, Abspieler, Bericht.
 
-Am PC mit Tasten (linke Hand Richtung 1–4, rechte Hand 0, 9, 8, 7;
-Rücktaste nimmt die letzte Eingabe zurück), am Handy mit großen Knöpfen.
+Am PC mit Tasten (``labels.KEYS``: linke Hand Richtung 0, rechte Hand
+Richtung 1; Rücktaste nimmt die letzte Eingabe zurück), am Handy mit großen
+Knöpfen.
 Nach der Aufnahme spielt die Seite die gepufferten Bilder ab; Eingaben
 gelten dann zur Videozeit, die Rücktaste löscht die nächstgelegene.
 """
@@ -56,7 +57,7 @@ class CalibrationWeb:
         self.directions = [f"{arrows[d]} {name}" for d, name in enumerate(v.counting.direction_names)]
         self.page_info: dict[str, Any] = {
             "directions": self.directions,
-            "keys": [[k, d, kind, KIND_NAMES[kind]] for k, (d, kind) in KEYS.items()],
+            "buttons": _buttons(),
             "minutes": session.minutes,
             # Auswertebereich und Zähllinie im (zugeschnittenen) Bild des Abspielers
             "roi": in_view(v).roi.polygon,
@@ -212,6 +213,15 @@ class CalibrationWeb:
         return Handler
 
 
+def _buttons() -> list[list[Any]]:
+    """Ein Knopf je Richtung und Typ, mit allen Tasten dafür, in der
+    Reihenfolge von ``KEYS``."""
+    found: dict[tuple[int, str], list[str]] = {}
+    for key, target in KEYS.items():
+        found.setdefault(target, []).append(key)
+    return [[keys, d, kind, KIND_NAMES[kind]] for (d, kind), keys in found.items()]
+
+
 def _seconds(form: dict[str, list[str]]) -> Optional[float]:
     """Videozeit ``t`` aus einer Anfrage; ``None``, wenn sie fehlt oder ungültig ist."""
     try:
@@ -282,13 +292,14 @@ PAGE = r"""<!DOCTYPE html>
 const INFO=__INFO__;
 const $=id=>document.getElementById(id);
 const grid=$('grid'), btn={}, KIND={};
-INFO.keys.forEach(k=>{KIND[k[2]]=k[3];});
+INFO.buttons.forEach(k=>{KIND[k[2]]=k[3];});
 INFO.directions.forEach((name,d)=>{
   const col=document.createElement('div');col.className='col';
   col.innerHTML='<h2>'+esc(name)+'</h2>';
-  INFO.keys.filter(k=>k[1]===d).forEach(([key,_,kind,label])=>{
-    const b=document.createElement('button');b.innerHTML='<kbd>'+esc(key)+'</kbd>'+esc(label);
-    b.onclick=()=>send(key);col.appendChild(b);btn[key]=b;});
+  INFO.buttons.filter(k=>k[1]===d).forEach(([keys,_,kind,label])=>{
+    const b=document.createElement('button');
+    b.innerHTML='<kbd>'+keys.map(k=>esc(k.toUpperCase())).join(' ')+'</kbd>'+esc(label);
+    b.onclick=()=>send(keys[0]);col.appendChild(b);keys.forEach(k=>{btn[k]=b;});});
   grid.appendChild(col);});
 const COLORS=['#4af','#fa4'];
 function pts(a){return a.map(p=>p[0]+','+p[1]).join(' ');}
@@ -296,12 +307,12 @@ $('geo').innerHTML=(INFO.roi.length?'<polygon points="'+pts(INFO.roi)+'" fill="n
   +'<polyline points="'+pts(INFO.line)+'" fill="none" stroke="#e33" stroke-width="3" vector-effect="non-scaling-stroke"/>';
 function post(url,body){return fetch(url,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Hupometer':'1'},body:body||''}).then(r=>r.json());}
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
-function flash(key){btn[key].classList.add('flash');setTimeout(()=>btn[key].classList.remove('flash'),250);}
+function flash(key){const b=btn[key];b.classList.add('flash');setTimeout(()=>b.classList.remove('flash'),250);}
 
 // ---------------------------------------------------------------- Abspieler
 let review=false,vt=0,dur=0,playing=false,speed=1,last=0,busy=false,shownT=-1,start=0,marks=[],marksKey='',listT=-99,url=null;
 function send(key){
-  const body='key='+key+(review?'&t='+vt.toFixed(2):'');
+  const body='key='+encodeURIComponent(key)+(review?'&t='+vt.toFixed(2):'');
   post('/key',body).then(r=>{if(r.ok)flash(key);poll(false);});}
 function del(t){post('/delete','t='+t.toFixed(2)).then(()=>poll(false));}
 function seek(t){vt=Math.max(0,Math.min(dur,t));}
@@ -363,8 +374,9 @@ $('undo').onclick=()=>{if(review)del(vt);else post('/undo').then(()=>poll(false)
 $('finish').onclick=()=>{if(confirm('Aufnahme beenden? Danach lassen sich Eingaben im Abspieler nachtragen.'))post('/finish').then(()=>poll(false));};
 $('analyse').onclick=()=>{if(confirm('Jetzt auswerten? Danach sind die Bilder gelöscht.'))post('/analyse').then(()=>poll(false));};
 document.addEventListener('keydown',e=>{
-  if(e.repeat)return;
-  if(btn[e.key]){e.preventDefault();send(e.key);}
+  if(e.repeat||e.ctrlKey||e.altKey||e.metaKey)return;  // Strg+F usw. bleiben beim Browser
+  const k=e.key.toLowerCase();
+  if(btn[k]){e.preventDefault();send(k);}
   else if(e.key==='Backspace'||e.key==='Delete'){e.preventDefault();$('undo').onclick();}
   else if(review&&e.key===' '){e.preventDefault();playing=!playing;}
   else if(review&&e.key==='ArrowLeft'){e.preventDefault();seek(vt-5);}

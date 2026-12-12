@@ -30,8 +30,8 @@ def test_review_takes_keys_at_video_time_and_deletes_the_nearest(tmp_path):
     t0 = session._t0
     session.state = "review"
 
-    assert session.add_key("1", at=3.0) == Label(t0 + 3.0, 0, "auto")
-    assert session.add_key("0", at=5.0) == Label(t0 + 5.0, 1, "auto")
+    assert session.add_key("4", at=3.0) == Label(t0 + 3.0, 0, "auto")
+    assert session.add_key("j", at=5.0) == Label(t0 + 5.0, 1, "auto")
     assert session.add_key("1") is None  # im Abspieler zählt die Videozeit
     assert session.add_key("1", at=-1.0) is None
     assert session.add_key("1", at=session.duration + 1.0) is None
@@ -106,7 +106,7 @@ def test_web_plays_back_takes_keys_and_starts_the_analysis(tmp_path):
             assert r.headers["Content-Type"] == "image/jpeg"
             assert r.read() == session.frame_at(1.5)
         assert post("/key", b"key=9&t=2.5")["ok"]
-        assert post("/key", b"key=1&t=4.0")["ok"]
+        assert post("/key", "key=ö&t=4.0".encode())["ok"]
         assert post("/delete", b"t=4.2")["ok"]
         s = status()
         assert s["state"] == "review"

@@ -11,19 +11,20 @@ from ..video.tracker import Track
 
 #: Fahrzeugtypen der Eingabe
 KINDS = ("auto", "rad", "lkw_bus", "motorrad")
-KIND_NAMES = {"auto": "Auto", "rad": "Rad", "lkw_bus": "Lkw/Bus", "motorrad": "Motorrad"}
+KIND_NAMES = {"auto": "Auto", "rad": "Fahrrad", "lkw_bus": "Lkw/Bus/Anhänger", "motorrad": "Motorrad"}
 
-#: Linke Hand Richtung 0, rechte Hand Richtung 1, gespiegelt: Auto liegt
-#: jeweils außen (1 bzw. 0).
+#: Tasten in der Reihenfolge der Knöpfe: Zeigefinger auf Auto, nach außen
+#: Lkw/Bus, Fahrrad, Motorrad; Ziffernreihe oder Grundreihe. Linke Hand
+#: Richtung 0, rechte Hand Richtung 1 (Daniel, 2026-12-12).
 KEYS: dict[str, tuple[int, str]] = {
-    "1": (0, "auto"),
-    "2": (0, "rad"),
-    "3": (0, "lkw_bus"),
-    "4": (0, "motorrad"),
-    "0": (1, "auto"),
-    "9": (1, "rad"),
-    "8": (1, "lkw_bus"),
-    "7": (1, "motorrad"),
+    **{k: (0, "auto") for k in "4f"},
+    **{k: (0, "lkw_bus") for k in "3d"},
+    **{k: (0, "rad") for k in "2s"},
+    **{k: (0, "motorrad") for k in "1a"},
+    **{k: (1, "auto") for k in "7j"},
+    **{k: (1, "lkw_bus") for k in "8k"},
+    **{k: (1, "rad") for k in "9l"},
+    **{k: (1, "motorrad") for k in "0ö"},
 }
 
 
@@ -79,6 +80,7 @@ class Matching:
 
 
 def label_for_key(key: str, t: float) -> Optional[Label]:
+    key = key.lower()  # auch mit Feststelltaste
     if key not in KEYS:
         return None
     direction, kind = KEYS[key]

@@ -10,7 +10,7 @@ Stand: 2026-12-12
 - README aufgeteilt: Überblick im README, Anleitungen in `docs/`.
 - Lizenz (MIT), CHANGELOG, CI (ruff, pytest mit aktuellen Versionen und mit
   den Bookworm-Versionen), `uv.lock`.
-- 121 Tests laufen am PC grün, mit Python 3.13 und mit Python 3.11,
+- 127 Tests laufen am PC grün, mit Python 3.13 und mit Python 3.11,
   numpy 1.24.0, OpenCV 4.6.0.
 - Auf GitHub als privates Repo `danielmader/hupometer`, Arbeit direkt auf
   `main` (Daniel, 2026-12-11: vorerst kein `testing`).
@@ -51,7 +51,16 @@ Stand: 2026-12-12
   Punkte (u. a. Abruf der Bilder durch fremde Webseiten per DNS-Rebinding,
   Seite blieb nach einem Netzfehler stehen); alle behoben. Offen bleibt:
   Jeder im selben Netz kann die Seite öffnen, solange `calibrate` läuft
-  (in `docs/kalibrierung.md` beschrieben, mit SSH-Tunnel als Ausweg).
+  (in `docs/kalibrierung.md` beschrieben, mit SSH-Tunnel als Ausweg; Daniel,
+  2026-12-12: der Hinweis reicht). Ein zweites Review fand u. a., dass ein
+  Klick ohne Punkte den Auswertebereich der Standortdatei leerte; behoben.
+- Erste Kalibrierung mit Eingaben an der DICOTA (2026-12-12 14:06, Tag,
+  2,2 min, 27 Eingaben, `TrafficCounting/test-daten/kalibrierung-2026-12-12-1406.txt`):
+  Übereinstimmung 71 %, mit den vorgeschlagenen Einstellungen 77 %. Nach
+  rechts zählte hupometer nur 6 von 12 eingegebenen Fahrzeugen (darunter
+  4 Fahrräder). Die Sitzung ist für Aussagen zu kurz.
+- Neue Tastenbelegung (Daniel, 2026-12-12): Zeigefinger auf Auto, Ziffern-
+  oder Grundreihe, siehe `docs/kalibrierung.md`.
 - Erster Test mit der DICOTA am PC (2026-12-12, Tag, Standortdatei
   `TrafficCounting/standort-test.toml`): 15 min Kalibrierung lief, aber ohne
   Eingaben; hupometer zählte 63 nach rechts, 50 nach links.

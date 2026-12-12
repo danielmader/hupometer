@@ -6,19 +6,26 @@ from hupometer.calibrate.labels import Count, Label, estimate_lag, label_for_key
 
 
 def test_left_hand_keys_mean_direction_0_and_right_hand_keys_direction_1():
-    assert label_for_key("1", t=5.0) == Label(5.0, 0, "auto")
-    assert label_for_key("2", t=5.0) == Label(5.0, 0, "rad")
-    assert label_for_key("3", t=5.0) == Label(5.0, 0, "lkw_bus")
-    assert label_for_key("4", t=5.0) == Label(5.0, 0, "motorrad")
-    assert label_for_key("0", t=5.0) == Label(5.0, 1, "auto")
-    assert label_for_key("9", t=5.0) == Label(5.0, 1, "rad")
-    assert label_for_key("8", t=5.0) == Label(5.0, 1, "lkw_bus")
-    assert label_for_key("7", t=5.0) == Label(5.0, 1, "motorrad")
+    """Zeigefinger auf Auto, dann Lkw/Bus, Fahrrad, Motorrad nach außen;
+    Ziffernreihe oder Grundreihe (Daniel, 2026-12-12)."""
+    rows = {
+        "auto": ("4", "f", "7", "j"),
+        "lkw_bus": ("3", "d", "8", "k"),
+        "rad": ("2", "s", "9", "l"),
+        "motorrad": ("1", "a", "0", "ö"),
+    }
+    for kind, (digit0, letter0, digit1, letter1) in rows.items():
+        for key in (digit0, letter0):
+            assert label_for_key(key, t=5.0) == Label(5.0, 0, kind), key
+        for key in (digit1, letter1):
+            assert label_for_key(key, t=5.0) == Label(5.0, 1, kind), key
+    assert label_for_key("F", t=5.0) == Label(5.0, 0, "auto")  # Feststelltaste
+    assert label_for_key("Ö", t=5.0) == Label(5.0, 1, "motorrad")
 
 
 def test_other_keys_are_no_label():
     assert label_for_key("5", t=1.0) is None
-    assert label_for_key("a", t=1.0) is None
+    assert label_for_key("g", t=1.0) is None
 
 
 # -------------------------------------------------------------- Zuordnen
@@ -349,15 +356,15 @@ def test_web_accepts_keys_and_undo(tmp_path):
             ) as r:
                 return json.load(r)
 
-        assert post("/key", b"key=1")["ok"]
-        assert post("/key", b"key=9")["ok"]
+        assert post("/key", b"key=4")["ok"]
+        assert post("/key", "key=ö".encode())["ok"]
         assert not post("/key", b"key=5")["ok"]
         assert post("/undo")["ok"]
         with urllib.request.urlopen(base + "/status") as r:
             status = json.load(r)
     finally:
         web.stop()
-    assert session.labels == [Label(12.5, 0, "auto")]
+    assert session.labels == [Label(12.5, 0, "auto")]  # Taste 4; ö zurückgenommen
     assert status["human"] == [1, 0]
     assert direction_arrows([[0.5, 0.3], [0.5, 0.72]]) == ["→", "←"]
 

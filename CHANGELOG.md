@@ -44,6 +44,9 @@ Alle wichtigen Änderungen an diesem Projekt. Format nach
   innerhalb des Bildes.
 - Kalibrierung: Der Knopf „Fertig“ heißt jetzt „Aufnahme beenden“ und führt
   zum Abspieler. `Strg+C` wertet weiter sofort aus.
+- Kalibrierung: neue Tasten, Zeigefinger auf Auto. Links (Richtung 0)
+  `4`/`F` Auto, `3`/`D` Lkw/Bus/Anhänger, `2`/`S` Fahrrad, `1`/`A`
+  Motorrad; rechts (Richtung 1) `7`/`J`, `8`/`K`, `9`/`L`, `0`/`Ö`.
 - Vorschau und Kalibrierung beantworten nur Anfragen an eine IP-Adresse,
   `localhost` oder den Namen des Rechners (Schutz gegen DNS-Rebinding).
 - Kameras unter `/dev/v4l/by-id/…` und anderen Pfaden unter `/dev/` öffnet
