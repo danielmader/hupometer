@@ -106,6 +106,15 @@ def test_a_motion_box_with_a_long_shadow_keeps_the_type_of_the_vehicle_in_it():
     assert label_by_model([with_shadow], [neighbour, car])[0].label == "pkw"
 
 
+def test_a_model_box_inside_counts_down_to_15_percent_of_the_motion_box():
+    from hupometer.video.detector import Detection
+    from hupometer.video.model import label_by_model
+
+    moving = Detection(100, 100, 100, 50, 5000.0)
+    assert label_by_model([moving], [Detection(130, 115, 40, 20, 800.0, "pkw")])[0].label == "pkw"  # 16 %
+    assert label_by_model([moving], [Detection(130, 115, 40, 18, 720.0, "pkw")])[0].label == ""  # 14,4 %
+
+
 def test_a_small_parked_vehicle_inside_a_passing_truck_gives_no_type():
     """Das Modell übersieht den Lkw, sieht aber ein parkendes Auto, das ganz
     in dessen bewegtem Rahmen liegt."""
