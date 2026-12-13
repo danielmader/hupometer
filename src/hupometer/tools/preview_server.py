@@ -353,7 +353,9 @@ class Preview:
             self._chosen = method
         name = DETECTOR_METHODS[method]
         log.info("Erkennung umgeschaltet: %s (nur in der Vorschau)", name)
-        return f"Erkennung: {name}. Gilt nur in der Vorschau; dauerhaft unter Einstellungen → video.detector.method."
+        return (
+            f"Umgeschaltet auf {name}. Gilt nur in der Vorschau; dauerhaft unter Einstellungen → video.detector.method."
+        )
 
     def _take_chosen_method(self, pipe: VideoPipeline) -> None:
         """Eine Videodatei beginnt von vorn: die umgeschaltete Erkennung bleibt."""
