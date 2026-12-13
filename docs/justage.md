@@ -192,41 +192,64 @@ Ansicht **Bewegungsmaske** wählen und Verkehr beobachten:
 ### Geschwindigkeit kalibrieren
 
 Die Geschwindigkeit wird über eine **Homographie** bestimmt. Sie bildet
-Bildpunkte auf die Fahrbahnebene in Metern ab. Dazu brauchst du vier Punkte,
-deren Lage auf der Straße du kennst.
+Bildpunkte auf die Fahrbahnebene in Metern ab. Dazu brauchst du vier Punkte
+am Boden, deren Abstände du kennst: die Ecken eines Rechtecks.
 
-1. **Referenzpunkte festlegen.** Am einfachsten ist ein Rechteck auf der
-   Fahrbahn: zwei Punkte am nahen Fahrbahnrand im Abstand *L*
-   (z. B. 10–20 m) und die zwei gegenüberliegenden Punkte am fernen Rand.
-   Gut geeignet sind Kreidemarken, Fugen, Leitpfosten-Füße oder
-   Fahrbahnmarkierungen. Messen mit Maßband oder Messrad. Die Fahrbahnbreite
-   misst du ebenfalls. Je größer das Rechteck, desto genauer. Die Punkte
-   dürfen auch neben der Fahrbahn liegen, etwa die Ecken von Parkbuchten,
-   wenn sie auf derselben ebenen Fläche liegen wie die Fahrbahn.
-2. **Weltkoordinaten** in Metern eintragen: X entlang der Fahrbahn, Y quer.
-3. **Bildpunkte** in der Vorschau per Standbild anklicken, **in derselben
-   Reihenfolge** wie die Weltpunkte.
-4. Eintragen und `enabled = true` setzen. Die Bildpunkte schreibt der Knopf
-   **Als Tempo-Punkte**, `world_points` und `enabled` das Feld
-   „Einstellungen“ (Abschnitt „Tempo“); in der Standortdatei sieht das so aus:
+![Vier Punkte am Boden im Kamerabild und dieselben Punkte von oben mit ihren Koordinaten in Metern](bilder/tempo-punkte.svg)
+
+1. **Rechteck am Boden wählen.**
+   - P1 und P2 liegen am nahen Rand der Fahrbahn, P3 und P4 genau
+     gegenüber am fernen Rand. P1→P2 läuft also entlang der Straße.
+   - Die Punkte liegen am Boden: Bordsteinkante, Fuge, Gullydeckel,
+     Ende einer Markierung, Ecke einer Parkbucht. Nicht auf Autos, Pfosten
+     oder Dächern.
+   - Die Punkte dürfen neben der Fahrbahn liegen, etwa an Parkbuchten, wenn
+     sie auf derselben ebenen Fläche liegen wie die Fahrbahn.
+   - Je länger P1→P2, desto genauer; das Rechteck sollte die Zähllinie
+     einschließen.
+2. **Maße bestimmen:** *L* von P1 nach P2 entlang der Straße, *B* von P1
+   nach P4 quer.
+   - Genau: mit Maßband oder Messrad.
+   - Ungefähr: Miss ein Teil, das sich wiederholt, einmal nach (eine
+     Parkbucht, einen Fahrstreifen) und zähle, wie oft es zwischen die
+     Punkte passt. Im Bild: 3 Buchten zu 2,5 m ergeben L = 7,5 m.
+   - Für das Tempo zählt nur *L*: Ist *L* 10 % zu groß, zeigt hupometer
+     10 % zu viel an. *B* ändert das Tempo entlang der Straße nicht, nur
+     wie das Raster quer zur Straße liegt.
+3. **Punkte klicken.** In der [Vorschau](#vorschau-starten) **Standbild**
+   drücken, dann P1, P2, P3, P4 in dieser Reihenfolge ins Bild klicken und
+   **Als Tempo-Punkte** drücken. Das schreibt `image_points`.
+4. **Maße eintragen.** Im Feld „Einstellungen der Standortdatei“, Abschnitt
+   „Tempo“: `world_points` in derselben Reihenfolge wie die Klicks, X
+   entlang der Straße, Y quer, und `enabled = true`. In der Standortdatei
+   sieht das so aus:
 
    ```toml
    [video.speed]
    enabled = true
-   image_points = [[0.10, 0.55], [0.90, 0.52], [0.93, 0.88], [0.07, 0.92]]
-   world_points = [[0.0, 6.0], [20.0, 6.0], [20.0, 0.0], [0.0, 0.0]]
+   image_points = [[0.214, 0.588], [0.74, 0.679], [0.792, 0.497], [0.324, 0.445]]
+   world_points = [[0, 0], [7.5, 0], [7.5, 6], [0, 6]]   # P1, P2, P3, P4
    road_axis = [1.0, 0.0]          # Fahrbahn verläuft entlang X
    ```
 
-5. **Prüfen.** Das grüne 1-m-Raster muss auf der Fahrbahn „liegen“: Die
-   Querlinien folgen Markierungen, die Abstände stimmen mit bekannten Maßen
-   überein (z. B. Leitlinien auf Landstraßen: 6 m Strich, 12 m Lücke; innerorts
-   abweichend). `hupometer check` gibt außerdem die Auflösung in
-   Pixel pro Meter an der Zähllinie aus. Unter 3 px/m wird es ungenau.
+5. **Prüfen.** Das grüne 1-m-Raster (dick alle 5 m) muss auf der Fahrbahn
+   „liegen“:
+   - Die Längslinien laufen parallel zum Bordstein.
+   - Die Abstände stimmen mit bekannten Maßen überein, etwa mit einer
+     Parkbucht, die du nachgemessen hast, oder mit Leitlinien (auf
+     Landstraßen 6 m Strich, 12 m Lücke; innerorts abweichend).
+   - `hupometer check` gibt die Auflösung in Pixel pro Meter an der
+     Zähllinie aus. Unter 3 px/m wird es ungenau.
 6. **Testfahrten.** Fahre mehrmals in beiden Richtungen mit konstantem Tempo
    (Tempomat, GPS-Tacho-App) durch und vergleiche mit der Vorschau bzw. dem
    Terminal. Weicht die Messung systematisch ab, sind meist die Referenzpunkte
    ungenau (Maß oder Klick).
+
+Ohne vermessene Punkte schlägt die [Kalibrierung](kalibrierung.md) eine
+grobe Tempo-Kalibrierung aus der Länge der eingegebenen Autos vor. Ihre
+Breite quer zur Straße ist angenommen (3 m); das Raster liegt deshalb quer
+zur Straße nicht richtig, nur der Maßstab entlang der Straße stimmt
+ungefähr.
 
 Verwendet wird der **Aufstandspunkt** (Unterkante Mitte) jedes Objekts, und
 nur Beobachtungen, in denen das Objekt vollständig sichtbar ist (grüne Box).

@@ -138,6 +138,11 @@ Stand: 2026-12-13
   Erkennungen nebeneinander). Die Kalibrierung vergleicht alle drei. Nur
   mit synthetischen Bildern und einem Ersatz für das Modell getestet; die
   Seite der Vorschau nicht im Browser angesehen.
+- Anleitung zur Tempo-Kalibrierung in `docs/justage.md` mit Skizze
+  überarbeitet (Daniel, 2026-12-13: Raster aus der groben Kalibrierung sah
+  falsch aus). Daniel hat Punkte an drei Parkbuchten geschätzt
+  (L = 7,5 m, B = 6 m); ob das Tempo damit stimmt, zeigt erst eine
+  Testfahrt oder eine Kalibrierung mit Eingaben.
 
 ## Offen
 
