@@ -7,8 +7,8 @@ Statistiken** – keine Bilder, keine Videos, keine Tonaufnahmen.
 
 ```
 Kamera ─► Vorverarbeitung ─► Hintergrundmodell ─► Tracker ─► Zähllinie/Tempo/Klasse ─┐
-                                                                                      ├─► Statistik (RAM) ─► SQLite (alle 5 min)
-Mikrofon ─► FFT je 128 ms ─► Grundton + Harmonische ─► Ereignislogik ─────────────────┘
+                                                                                     ├─► Statistik (RAM) ─► SQLite (alle 5 min)
+Mikrofon ─► FFT je 128 ms ─► Grundton + Harmonische ─► Ereignislogik ────────────────┘
 ```
 
 > **Stand: 0.2.0, erste veröffentlichte Version.** Die Tests laufen mit
