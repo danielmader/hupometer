@@ -10,7 +10,7 @@ Stand: 2026-12-12
 - README aufgeteilt: Überblick im README, Anleitungen in `docs/`.
 - Lizenz (MIT), CHANGELOG, CI (ruff, pytest mit aktuellen Versionen und mit
   den Bookworm-Versionen), `uv.lock`.
-- 187 Tests laufen am PC grün, mit Python 3.13 und mit Python 3.11,
+- 189 Tests laufen am PC grün, mit Python 3.13 und mit Python 3.11,
   numpy 1.24.0, OpenCV 4.6.0.
 - Auf GitHub als öffentliches Repo `danielmader/hupometer` (Daniel hat es am
   2026-12-12 veröffentlicht). Bis 0.2.0 Arbeit direkt auf `main`; seit
@@ -97,7 +97,8 @@ Stand: 2026-12-12
 - Notebook `notebooks/labor.ipynb` (Daniel, 2026-12-12: die beiden Notebooks
   außerhalb des Repos, `playground.ipynb` und `howto-tflite.ipynb`, mit dem
   Modell zusammenführen und ins Repo nehmen). Das TFLite-Howto ist durch
-  YOLOX über hupometer ersetzt. Am PC ohne die Zellen mit Tag `hardware`
+  YOLOX über hupometer ersetzt. Die beiden alten Notebooks liegen seit
+  2026-12-13 in `../archiv/` (Daniel). Am PC ohne die Zellen mit Tag `hardware`
   mit nbclient ausgeführt, einmal mit dem Beispielbild von YOLOX und einmal
   mit Daniels Foto: In der Szene mit 3 Autos, einem gelben Fußgänger und
   einem Schatten zählte die Bewegungserkennung 4 (den Fußgänger mit), das

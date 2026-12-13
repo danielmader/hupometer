@@ -3,6 +3,7 @@
 import wave
 
 import numpy as np
+import pytest
 
 from hupometer.app import Application
 from hupometer.cli import main
@@ -57,3 +58,19 @@ def test_a_busy_port_gets_a_short_message(tmp_path, capsys):
             assert main([*command, "--host", "127.0.0.1", "--port", port]) == 1
             err = capsys.readouterr().err
             assert f"Port {port} ist belegt" in err and "--port" in err
+
+
+def test_without_command_shows_help_with_examples(capsys):
+    assert main([]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("usage: hupometer")
+    assert "Beispiele:" in out
+    assert "hupometer preview" in out
+    assert "hupometer report --day gestern" in out
+
+
+def test_help_option_shows_the_same_examples(capsys):
+    with pytest.raises(SystemExit) as exc:
+        main(["-h"])
+    assert exc.value.code == 0
+    assert "Beispiele:" in capsys.readouterr().out

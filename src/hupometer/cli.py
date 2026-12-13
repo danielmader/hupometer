@@ -44,15 +44,35 @@ def setup_logging(level: str) -> None:
     logging.basicConfig(level=getattr(logging, level.upper(), logging.INFO), format=fmt, datefmt="%H:%M:%S")
 
 
+EXAMPLES = """\
+Beispiele:
+  hupometer check                    Standortdatei und Geräte prüfen
+  hupometer preview                  Kamera ausrichten, Zähllinie setzen
+                                     (im Browser, Port 8080)
+  hupometer mic-test                 Mikrofon und Hupenerkennung prüfen
+  hupometer calibrate --minutes 15   Fahrzeuge eingeben, Einstellungen
+                                     vorschlagen lassen
+  hupometer run                      Dauerbetrieb (sonst als systemd-Dienst)
+  hupometer report --day gestern     Zählung von gestern, je Stunde
+  hupometer report -g day --csv tage.csv
+                                     Tageswerte als CSV für Tabellen
+  hupometer -c standort.toml check   eine andere Standortdatei verwenden
+
+Hilfe zu einem Befehl: hupometer BEFEHL -h
+"""
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="hupometer",
         description="Verkehrs- und Hupzähler – speichert ausschließlich Statistiken.",
+        epilog=EXAMPLES,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     p.add_argument("-c", "--config", help=f"Standortdatei (Standard: ${ENV_CONFIG} oder {DEFAULT_CONFIG})")
     p.add_argument("-v", "--verbose", action="store_true", help="ausführliche Ausgaben (DEBUG)")
-    sub = p.add_subparsers(dest="command", required=True, metavar="BEFEHL")
+    sub = p.add_subparsers(dest="command", metavar="BEFEHL")
 
     r = sub.add_parser("run", help="Dauerbetrieb: zählen und Statistik speichern")
     r.add_argument("--video-file", help="Videodatei statt Kamera auswerten (Test/Abstimmung)")
@@ -295,7 +315,11 @@ def cmd_show_config(args: argparse.Namespace, path: Optional[Path]) -> int:
 
 
 def main(argv: Optional[list[str]] = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.command is None:
+        parser.print_help()
+        return 0
     path = find_config(args.config)
     try:
         cfg = load_config(path)

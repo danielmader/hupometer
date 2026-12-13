@@ -26,6 +26,8 @@ Alle wichtigen Änderungen an diesem Projekt. Format nach
 
 ### Hinzugefügt
 
+- `hupometer` ohne Befehl zeigt die Hilfe mit den wichtigsten Beispielen
+  statt einer Fehlermeldung; `hupometer -h` zeigt sie ebenso.
 - Notebook `notebooks/labor.ipynb` zum Ausprobieren am PC: Geometrie,
   Bewegungserkennung und Erkennungsmodell im Vergleich an einer Szene mit
   bekanntem Soll, Webcam, Hupenerkennung, Statistik. Eigene Werte in
