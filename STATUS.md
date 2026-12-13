@@ -18,6 +18,8 @@ Stand: 2026-12-13
   Releases mit Tag und GitHub-Release: 0.2.0 (2026-12-12), 0.3.0
   (2026-12-13, nach PR #1). PR #1 wurde per Squash gemergt; `testing`
   wurde danach auf `main` zurückgesetzt (Daniel, 2026-12-13).
+  Künftige PRs werden durch Vorspulen von `main` gemergt, nicht per Knopf
+  (`CLAUDE.md`, „Pull Requests mergen“).
   Regelsätze für `main` (2026-12-12): kein Force-Push, kein Löschen, für
   alle; Pull Request mit grüner CI (`lint`, `test`, `test-oldest`) und
   lineare Historie, Admins dürfen direkt pushen.

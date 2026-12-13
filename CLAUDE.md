@@ -44,3 +44,20 @@ Commit-Nachrichten auf Englisch.
 Dieselben Prüfungen wie `.github/workflows/ci.yml`. Neue Funktionen und
 Korrekturen bekommen einen Eintrag in `CHANGELOG.md` unter `[Unreleased]`.
 Den Stand der Arbeit hält `STATUS.md`.
+
+## Pull Requests mergen
+
+`main` verlangt eine lineare Historie (Regelsatz auf GitHub). Squash- und
+Rebase-Merge auf GitHub schreiben neue Commits; danach passt `testing` nicht
+mehr zu `main` und muss per Force-Push nachgezogen werden. Deshalb: Gibt
+Daniel einen PR `testing` → `main` frei (grüne CI, kein Entwurf), schiebt
+die Sitzung `main` nur vor: `git push origin testing:main` (Admins dürfen
+direkt pushen). Dann ist `testing` ohne Nacharbeit gleich `main`, und die
+Signaturen bleiben (Daniel, 2026-12-13). Ob GitHub den PR dabei selbst als
+gemergt markiert, ist noch nicht beobachtet: danach mit `gh pr view` prüfen
+und das Ergebnis hier eintragen.
+
+Hat Daniel doch per Knopf gemergt, setzt die Sitzung `testing` ohne
+Rückfrage auf `main` zurück und pusht mit `--force-with-lease` (Daniel,
+2026-12-13). Vorher zeigt `git diff origin/main origin/testing` nichts;
+sonst fehlt `main` etwas von `testing`, und die Sitzung fragt Daniel.
