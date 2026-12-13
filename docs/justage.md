@@ -210,31 +210,36 @@ am Boden, deren Abstände du kennst: die Ecken eines Rechtecks.
 2. **Maße bestimmen:** *L* von P1 nach P2 entlang der Straße, *B* von P1
    nach P4 quer.
    - Genau: mit Maßband oder Messrad.
-   - Ungefähr: Miss ein Teil, das sich wiederholt, einmal nach (eine
-     Parkbucht, einen Fahrstreifen) und zähle, wie oft es zwischen die
-     Punkte passt. Im Bild: 3 Buchten zu 2,5 m ergeben L = 7,5 m.
+   - Ungefähr: Miss ein Teil nach, das sich wiederholt, etwa eine
+     Parkbucht oder einen Fahrstreifen. Zähle dann, wie oft es zwischen die
+     Punkte passt. Im Bild: 3 Buchten zu 2,5 m ergeben L = 7,5 m, 2
+     Fahrstreifen zu 3 m ergeben B = 6 m.
    - Für das Tempo zählt nur *L*: Ist *L* 10 % zu groß, zeigt hupometer
-     10 % zu viel an. *B* ändert das Tempo entlang der Straße nicht, nur
-     wie das Raster quer zur Straße liegt.
+     10 % zu viel Tempo und 10 % zu lange Fahrzeuge an. *B* ändert weder das
+     Tempo noch das Raster im Bild, nur die Meterangabe quer zur Straße.
+     Wichtig ist, dass P4 genau gegenüber P1 und P3 genau gegenüber P2 liegt.
 3. **Punkte klicken.** In der [Vorschau](#vorschau-starten) **Standbild**
-   drücken, dann P1, P2, P3, P4 in dieser Reihenfolge ins Bild klicken und
-   **Als Tempo-Punkte** drücken. Das schreibt `image_points`.
+   drücken und **Alle löschen**. Dann P1, P2, P3, P4 in dieser Reihenfolge
+   ins Bild klicken und **Als Tempo-Punkte** drücken. Das schreibt
+   `image_points`. Danach **Standbild** wieder ausschalten.
 4. **Maße eintragen.** Im Feld „Einstellungen der Standortdatei“, Abschnitt
-   „Tempo“: `world_points` in derselben Reihenfolge wie die Klicks, X
-   entlang der Straße, Y quer, und `enabled = true`. In der Standortdatei
-   sieht das so aus:
+   „Tempo“: erst `world_points` in derselben Reihenfolge wie die Klicks
+   speichern, X entlang der Straße, Y quer. Erst danach `enabled`
+   einschalten; ohne vier Punkte lehnt hupometer das ab. In der
+   Standortdatei sieht das für die Skizze so aus:
 
    ```toml
    [video.speed]
    enabled = true
-   image_points = [[0.214, 0.588], [0.74, 0.679], [0.792, 0.497], [0.324, 0.445]]
+   image_points = [[0.278, 0.611], [0.778, 0.603], [0.756, 0.263], [0.307, 0.284]]
    world_points = [[0, 0], [7.5, 0], [7.5, 6], [0, 6]]   # P1, P2, P3, P4
    road_axis = [1.0, 0.0]          # Fahrbahn verläuft entlang X
    ```
 
 5. **Prüfen.** Das grüne 1-m-Raster (dick alle 5 m) muss auf der Fahrbahn
    „liegen“:
-   - Die Längslinien laufen parallel zum Bordstein.
+   - Die beiden Längslinien folgen auch außerhalb des Rechtecks dem
+     Bordstein.
    - Die Abstände stimmen mit bekannten Maßen überein, etwa mit einer
      Parkbucht, die du nachgemessen hast, oder mit Leitlinien (auf
      Landstraßen 6 m Strich, 12 m Lücke; innerorts abweichend).
@@ -247,9 +252,10 @@ am Boden, deren Abstände du kennst: die Ecken eines Rechtecks.
 
 Ohne vermessene Punkte schlägt die [Kalibrierung](kalibrierung.md) eine
 grobe Tempo-Kalibrierung aus der Länge der eingegebenen Autos vor. Ihre
-Breite quer zur Straße ist angenommen (3 m); das Raster liegt deshalb quer
-zur Straße nicht richtig, nur der Maßstab entlang der Straße stimmt
-ungefähr.
+Ecken quer zur Straße sind nicht vermessen: hupometer legt das Viereck
+zwischen die Bildzeilen, in denen die Autos fahren, und nennt den Abstand
+3 m. Die Querlinien des Rasters zeigen deshalb nicht genau quer zur Straße;
+der Maßstab entlang der Straße stimmt ungefähr.
 
 Verwendet wird der **Aufstandspunkt** (Unterkante Mitte) jedes Objekts, und
 nur Beobachtungen, in denen das Objekt vollständig sichtbar ist (grüne Box).

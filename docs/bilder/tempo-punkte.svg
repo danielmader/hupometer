@@ -58,9 +58,9 @@
   <text x="196" y="357" fill="#111">L entlang der Straße</text>
   <text x="196" y="374" fill="#111" font-size="12">hier: 3 Buchten × 2,5 m = 7,5 m</text>
   <line x1="182" y1="258" x2="194" y2="150" stroke="#1a1a1a" stroke-width="2" marker-start="url(#pfeil)" marker-end="url(#pfeil)"/>
-  <rect x="204" y="160" width="140" height="40" fill="#ffffff" fill-opacity="0.9"/>
-  <text x="212" y="177" fill="#111">B quer</text>
-  <text x="212" y="194" fill="#111" font-size="12">hier: 2 × 3 m = 6 m</text>
+  <rect x="36" y="150" width="140" height="40" fill="#ffffff" fill-opacity="0.9"/>
+  <text x="44" y="167" fill="#111">B quer</text>
+  <text x="44" y="184" fill="#111" font-size="12">hier: 2 × 3 m = 6 m</text>
 
   <!-- ===================== Von oben ===================== -->
   <text x="600" y="22" font-size="16" font-weight="bold" fill="#222">Dieselben Punkte von oben</text>

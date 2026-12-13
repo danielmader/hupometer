@@ -39,10 +39,6 @@ Alle wichtigen Änderungen an diesem Projekt. Format nach
 
 ### Hinzugefügt
 
-- `docs/justage.md`: Tempo-Kalibrierung Schritt für Schritt mit Skizze
-  (`docs/bilder/tempo-punkte.svg`): welche vier Punkte, Reihenfolge der
-  Klicks und der `world_points`, Maße schätzen an Teilen, die sich
-  wiederholen, und warum nur die Länge entlang der Straße das Tempo ändert.
 - Einstellungen im Browser: Vorschau und Kalibrierung zeigen jeden Wert der
   Standortdatei mit Erklärung; ändern, auf den Standard setzen, frühere
   Fassungen zurückholen (hupometer hebt vor jeder Änderung die bisherige
@@ -82,6 +78,13 @@ Alle wichtigen Änderungen an diesem Projekt. Format nach
   Erkennung vor, wenn sie besser zählt. Ein Modell, das langsamer rechnet,
   als die Bilder der Aufnahme kamen, schlägt es nicht vor. Der Bericht
   zeigt bei Tag auch, wie oft der Typ stimmte.
+
+### Geändert
+
+- `docs/justage.md`: Tempo-Kalibrierung Schritt für Schritt mit Skizze
+  (`docs/bilder/tempo-punkte.svg`): welche vier Punkte, Reihenfolge der
+  Klicks und der `world_points`, Maße schätzen an Teilen, die sich
+  wiederholen, und warum nur die Länge entlang der Straße das Tempo ändert.
 
 ## [0.2.0] - 2026-12-12
 
