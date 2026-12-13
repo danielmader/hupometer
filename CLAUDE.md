@@ -30,9 +30,9 @@ Auf dem Pi kommen numpy und OpenCV aus apt, das Paket selbst wird mit
   Bookworm (Python 3.11, numpy 1.24, OpenCV 4.6). Der CI-Job `test-oldest`
   testet genau diese Grenzen.
 - Rechenzeit zählt: Der Pi 2 schafft geschätzt 10–15 Bilder pro Sekunde.
-- Das Erkennungsmodell (`video/model.py`, `video.detector.method = "model"`)
-  ist für Pi 4/5 und PC. Standard bleibt `"motion"`, das auf dem Pi 2 läuft
-  (Daniel, 2026-12-12).
+- Das Erkennungsmodell (`video/model.py`, `video.detector.method = "model"`
+  oder `"hybrid"`) ist für Pi 4/5 und PC. Standard bleibt `"motion"`, das auf
+  dem Pi 2 läuft (Daniel, 2026-12-12; `"hybrid"` ergänzt 2026-12-13).
 
 ## Sprache
 
