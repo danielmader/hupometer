@@ -215,9 +215,9 @@ am Boden, deren Abstände du kennst: die Ecken eines Rechtecks.
      Punkte passt. Im Bild: 3 Buchten zu 2,5 m ergeben L = 7,5 m, 2
      Fahrstreifen zu 3 m ergeben B = 6 m.
    - Für das Tempo zählt nur *L*: Ist *L* 10 % zu groß, zeigt hupometer
-     10 % zu viel Tempo und 10 % zu lange Fahrzeuge an. *B* ändert weder das
-     Tempo noch das Raster im Bild, nur die Meterangabe quer zur Straße.
-     Wichtig ist, dass P4 genau gegenüber P1 und P3 genau gegenüber P2 liegt.
+     ein um 10 % zu hohes Tempo an (und mit `video.classify.mode = "length_m"`
+     um 10 % zu lange Fahrzeuge). *B* ändert das Tempo nicht. Wichtig ist,
+     dass P4 genau gegenüber P1 und P3 genau gegenüber P2 liegt.
 3. **Punkte klicken.** In der [Vorschau](#vorschau-starten) **Standbild**
    drücken und **Alle löschen**. Dann P1, P2, P3, P4 in dieser Reihenfolge
    ins Bild klicken und **Als Tempo-Punkte** drücken. Das schreibt
@@ -238,7 +238,7 @@ am Boden, deren Abstände du kennst: die Ecken eines Rechtecks.
 
 5. **Prüfen.** Das grüne 1-m-Raster (dick alle 5 m) muss auf der Fahrbahn
    „liegen“:
-   - Die beiden Längslinien folgen auch außerhalb des Rechtecks dem
+   - Die Längslinien laufen auch außerhalb des Rechtecks parallel zum
      Bordstein.
    - Die Abstände stimmen mit bekannten Maßen überein, etwa mit einer
      Parkbucht, die du nachgemessen hast, oder mit Leitlinien (auf
@@ -252,10 +252,10 @@ am Boden, deren Abstände du kennst: die Ecken eines Rechtecks.
 
 Ohne vermessene Punkte schlägt die [Kalibrierung](kalibrierung.md) eine
 grobe Tempo-Kalibrierung aus der Länge der eingegebenen Autos vor. Ihre
-Ecken quer zur Straße sind nicht vermessen: hupometer legt das Viereck
-zwischen die Bildzeilen, in denen die Autos fahren, und nennt den Abstand
-3 m. Die Querlinien des Rasters zeigen deshalb nicht genau quer zur Straße;
-der Maßstab entlang der Straße stimmt ungefähr.
+Ecken sind geschätzt: hupometer legt das Viereck zwischen die Bildzeilen,
+in denen die Autos fahren, waagerecht mittig zur Zähllinie, und nimmt 3 m
+Breite an. Die Querlinien des Rasters zeigen deshalb nicht unbedingt genau quer
+zur Straße; der Maßstab entlang der Straße stimmt ungefähr.
 
 Verwendet wird der **Aufstandspunkt** (Unterkante Mitte) jedes Objekts, und
 nur Beobachtungen, in denen das Objekt vollständig sichtbar ist (grüne Box).
