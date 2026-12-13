@@ -105,6 +105,9 @@ def build_parser() -> argparse.ArgumentParser:
     ca.add_argument(
         "--quick", action="store_true", help="Bilder nicht mit anderem Hintergrundmodell erneut auswerten (schneller)"
     )
+    ca.add_argument(
+        "--no-web", action="store_true", help="mit --data: nur Bericht im Terminal, ohne Seite zum Übernehmen"
+    )
 
     sub.add_parser("check", help="Konfiguration, Kamera, Mikrofon und Datenbank prüfen")
 
@@ -153,7 +156,7 @@ def cmd_preview(args: argparse.Namespace, path: Optional[Path]) -> int:
     return 0
 
 
-def cmd_calibrate(args: argparse.Namespace, cfg: Config) -> int:
+def cmd_calibrate(args: argparse.Namespace, cfg: Config, path: Optional[Path]) -> int:
     from dataclasses import replace
     from datetime import datetime
 
@@ -199,13 +202,12 @@ def cmd_calibrate(args: argparse.Namespace, cfg: Config) -> int:
             return 2
         source = OpenCVSource(replace(cfg.video, source=args.video_file, backend="opencv")) if args.video_file else None
         pipe = session.pipeline(source, pace_files=bool(args.video_file))
-        web = CalibrationWeb(session, args.host, args.port)
+        web = CalibrationWeb(session, args.host, args.port, site=path)
         web.start()
-        shown_host = args.host if args.host not in ("0.0.0.0", "") else "<IP-des-Pi>"
         log.info(
             "Kalibrierung: http://%s:%d/ öffnen. Vorzeitig beenden mit 'Aufnahme beenden'; "
             "Strg+C wertet sofort aus, ohne Abspieler.",
-            shown_host,
+            _shown_host(args.host),
             web.port,
         )
         try:
@@ -217,13 +219,44 @@ def cmd_calibrate(args: argparse.Namespace, cfg: Config) -> int:
         result = session.analyse()
     print(result.text)
     print("\nGespeichert:", *result.files, sep="\n  ")
-    if not args.data:
-        log.info("Der Bericht steht auch im Browser. Beenden mit Strg+C.")
+    if args.data:
+        if args.no_web:
+            return 0
+        from .calibrate.web import CalibrationWeb
+
         try:
-            threading.Event().wait()
-        except KeyboardInterrupt:
-            pass
+            web = CalibrationWeb(None, args.host, args.port, site=path, config=configs[-1], result=result)
+        except OSError as exc:
+            log.error(
+                "Seite nicht gestartet (%s:%d: %s). Das Ergebnis ist gespeichert; anderen Port mit --port "
+                "wählen oder ohne Seite mit --no-web.",
+                args.host,
+                args.port,
+                exc.strerror or exc,
+            )
+            return 1
+        web.start()
+        log.info(
+            "Bericht, Übernehmen in die Standortdatei und Einstellungen: http://%s:%d/ öffnen. Beenden mit Strg+C.",
+            _shown_host(args.host),
+            web.port,
+        )
+    else:
+        log.info("Bericht, Übernehmen in die Standortdatei und Einstellungen stehen im Browser. Beenden mit Strg+C.")
+    wait_for_ctrl_c(web)
     return 0
+
+
+def _shown_host(host: str) -> str:
+    return host if host not in ("0.0.0.0", "") else "<IP-des-Pi>"
+
+
+def wait_for_ctrl_c(web: object) -> None:
+    """Hält die Seite offen, bis Strg+C kommt (Tests ersetzen das)."""
+    try:
+        threading.Event().wait()
+    except KeyboardInterrupt:
+        pass
 
 
 def cmd_model_download(args: argparse.Namespace, cfg: Config, path: Optional[Path]) -> int:
@@ -338,7 +371,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         if args.command == "mic-test":
             return cmd_mic_test(args, path)
         if args.command == "calibrate":
-            return cmd_calibrate(args, cfg)
+            return cmd_calibrate(args, cfg, path)
         if args.command == "check":
             from .tools.check import run_check
 

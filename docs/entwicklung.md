@@ -96,7 +96,7 @@ hupometer/
 │   │   ├── scale.py            Tempo-Maßstab aus Autolängen, Klassengrenzen
 │   │   ├── report.py           Bericht, Vorschlag als TOML
 │   │   ├── session.py          Ablauf, Bildpuffer im RAM, Rohdaten-Datei
-│   │   └── web.py              Weboberfläche mit Eingabeknöpfen
+│   │   └── web.py              Weboberfläche: Eingabe, Abspieler, Übernehmen, Klassengrenzen
 │   ├── audio/
 │   │   ├── source.py           arecord, WAV, Array
 │   │   ├── horn.py             Spektralmerkmale, Grundgeräusch, Ereignislogik
@@ -107,6 +107,8 @@ hupometer/
 │   │   └── report.py           Gruppierung, V85, CSV, Terminaltabelle
 │   └── tools/
 │       ├── preview_server.py   Browser-Vorschau (MJPEG, Klick-Koordinaten)
+│       ├── settings.py         Feld „Einstellungen“ für Vorschau und Kalibrierung
+│       ├── site_file.py        Standortdatei ändern: geprüft, mit Verlauf
 │       ├── mic_test.py         Pegel-/Merkmalsanzeige und Schwellenhinweise
 │       └── check.py            Systemprüfung
 └── tests/                      pytest, synthetische Szenen
@@ -117,6 +119,10 @@ hupometer/
 - **Neuer Parameter:** In `default.toml` mit Kommentar eintragen, Feld in der
   passenden Dataclass in `config.py` ergänzen, ggf. Prüfung in `validate()`.
   Fehlt einer der Schritte, schlägt das Laden mit klarer Meldung fehl.
+  Der Kommentar direkt über dem Schlüssel ist im Feld „Einstellungen“ der
+  Hilfetext. Eine feste Auswahl gehört zusätzlich in `CHOICES`, ein neuer
+  Abschnitt mit deutscher Überschrift in `GROUPS` (beide in
+  `tools/settings.py`).
 - **Neue Bildquelle** (z. B. RTSP-Kamera mit eigenem Backend): Klasse von
   `VideoSource` ableiten, in `create_source()` eintragen.
 - **Neue Audioquelle** (z. B. sounddevice): Klasse von `AudioSource` ableiten.

@@ -1,6 +1,6 @@
 # Stand
 
-Stand: 2026-12-12
+Stand: 2026-12-13
 
 ## Erledigt
 
@@ -10,7 +10,7 @@ Stand: 2026-12-12
 - README aufgeteilt: Überblick im README, Anleitungen in `docs/`.
 - Lizenz (MIT), CHANGELOG, CI (ruff, pytest mit aktuellen Versionen und mit
   den Bookworm-Versionen), `uv.lock`.
-- 190 Tests laufen am PC grün, mit Python 3.13 und mit Python 3.11,
+- 234 Tests laufen am PC grün, mit Python 3.13 und mit Python 3.11,
   numpy 1.24.0, OpenCV 4.6.0.
 - Auf GitHub als öffentliches Repo `danielmader/hupometer` (Daniel hat es am
   2026-12-12 veröffentlicht). Bis 0.2.0 Arbeit direkt auf `main`; seit
@@ -94,6 +94,23 @@ Stand: 2026-12-12
   Video, in dem das Auto aus diesem Bild zweimal durchs Bild fährt: 2
   Zählungen, je Richtung eine. Zeit je Bild am PC (Ryzen 7 4750U): 10,5 ms
   mit OpenCV 5.1, 37 ms mit 4.6.
+- Standortdatei im Browser (Daniel, 2026-12-13: befüllen und zurücksetzen
+  ohne Editor, Erkennung umschalten): Feld „Einstellungen“ in Vorschau und
+  Kalibrierung (`tools/settings.py`), jeder Wert aus `default.toml` mit
+  seinem Kommentar als Hilfe; ändern, Standard, Verlauf der letzten 30
+  Fassungen, alles zurücksetzen außer Ort, Kamera, Mikrofon, Datenbank,
+  Modelldatei (`tools/site_file.py`). Der Bericht der Kalibrierung übernimmt angehakte
+  Änderungen und Klassengrenzen, die man an den Größen der eingegebenen
+  Fahrzeuge zieht; `calibrate --data` öffnet dieselbe Seite. Klassengrenzen
+  misst hupometer jetzt mit den bisherigen Einstellungen. An der Sitzung vom
+  2026-12-12 15:25 (`--data`): Vorschlag `zweirad` bis 1,9 m, `pkw` bis
+  8,9 m, Typ richtig bei 78 von 80 Fahrzeugen (mit den bisherigen Grenzen 18);
+  die Warnung nennt Fahrräder 1 statt 3. Seiten mit Firefox headless
+  angesehen; Ziehen der Grenzen und Klicks nicht automatisch geprüft.
+  Vier Reviews mit frischem Kontext, alle Punkte behoben (u. a. Verlauf
+  übersteht Stromausfall und zurückgestellte Uhr, fsync vor dem Ersetzen).
+  Die Änderungen am Skript des Felds danach (offene Eingaben, Enter,
+  Scrollen) sind nicht im Browser angesehen.
 - Notebook `notebooks/labor.ipynb` (Daniel, 2026-12-12: die beiden Notebooks
   außerhalb des Repos, `playground.ipynb` und `howto-tflite.ipynb`, mit dem
   Modell zusammenführen und ins Repo nehmen). Das TFLite-Howto ist durch
@@ -121,15 +138,20 @@ Stand: 2026-12-12
 - Nachtmodus nicht geprüft bei Regen (Spiegelungen auf nasser Fahrbahn) und
   in der Dämmerung (Umschaltschwellen `enter_below`/`leave_above` sind
   geschätzt, nicht an einer Aufnahme über den Sonnenuntergang gemessen).
-- Klassen bei Tag am Fenster (Auswertung der Kalibrierung vom 2026-12-12
-  15:25 mit `--data`, 2026-12-13): Die Standardgrenze `zweirad` bis 1500 px
-  passt nicht. Autos haben im Median 976 px (Q1 563, Q3 1282), Fahrräder
-  194–242 px, daher erscheinen die meisten Autos als `zweirad`. Der Vorschlag
-  `min_area_px = 300` entfernt die Fahrräder ganz, und ohne sie gibt es keinen
-  Klassenvorschlag. Von 18 markierten Fahrrädern zählte hupometer schon mit
-  150 px nur 3.
+- Fahrräder am Fenster: Von 18 markierten Fahrrädern der Kalibrierung vom
+  2026-12-12 15:25 zählte hupometer mit `min_area_px = 150` nur 3 (194–242 px
+  Fläche), mit dem Vorschlag 300 nur 1. Ursache nicht untersucht.
+- Bild in `docs/kalibrierung.md` (`docs/bilder/kalibrierung-bericht.png`)
+  zeigt den Bericht ohne Übernehmen und Klassengrenzen.
 
 ## Nächste Schritte
 
-1. Auf dem Pi installieren, `hupometer check` und `hupometer preview`
+1. Daniel kalibriert bei Tag mit Eingaben (auch Fahrräder) und übernimmt
+   Vorschlag und Klassengrenzen im Browser; der Bericht vergleicht dabei
+   Bewegung und Modell.
+2. Danach (Entscheidung Claude auf Daniels Bitte, 2026-12-13): eine dritte
+   Erkennung „Bewegung zählt, Modell bestimmt den Typ“, die die Kalibrierung
+   mit Zahlen gegen die beiden anderen vergleicht, und ein Vergleich beider
+   Erkennungen nebeneinander in der Vorschau am PC.
+3. Auf dem Pi installieren, `hupometer check` und `hupometer preview`
    ausführen, echte Bildrate messen.

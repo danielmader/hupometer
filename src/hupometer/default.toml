@@ -50,6 +50,7 @@ status_interval_s = 60
 #  VIDEO
 # -----------------------------------------------------------------------------
 [video]
+# Kamera auswerten; false = nur das Mikrofon.
 enabled = true
 # "opencv"   = USB-Webcam (V4L2), Videodatei oder Stream-URL
 # "picamera2" = Raspberry-Pi-Kameramodul über CSI (benötigt python3-picamera2)
@@ -242,12 +243,14 @@ vehicle_class = "unbekannt"
 #  AUDIO
 # -----------------------------------------------------------------------------
 [audio]
+# Mikrofon auswerten; false = nur die Kamera.
 enabled = true
 # Derzeit "arecord" (ALSA-Werkzeug aus alsa-utils).
 backend = "arecord"
 # ALSA-Gerät, z. B. "plughw:1,0" für die erste USB-Soundkarte.
 # Liste: `arecord -L` bzw. `arecord -l`.
 device = "default"
+# Abtastrate (Hz).
 sample_rate = 16000
 # Analyseblock in Samples (2048 bei 16 kHz = 128 ms, Auflösung 7,8 Hz).
 block_size = 2048

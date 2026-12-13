@@ -76,13 +76,33 @@ Wichtige Bedienelemente:
   ihren Ordner; `/etc/hupometer/` gehört meist root.
 - **Standbild** friert das Bild ein, damit du präzise klicken kannst.
 - **Bewegungsmaske** zeigt, was der Detektor als bewegt ansieht.
-- **Automatisches Neuladen:** Sobald du die Standortdatei speicherst, startet
-  die Vorschau mit den neuen Werten. Am besten Editor (z. B. per SSH) und
-  Browser nebeneinander öffnen.
+- **Einstellungen der Standortdatei** (unten rechts): jeder Wert aus
+  `default.toml` mit seiner Erklärung, nach Abschnitten. Gelb sind die Werte,
+  die in der Standortdatei stehen; für alle anderen gilt der Standard. Einen
+  Wert ändern und mit Enter oder „Speichern“ schreiben, Auswahlfelder und
+  Häkchen schreiben sofort. „Standard“ nimmt einen Wert aus der Datei. Listen
+  schreibst du wie in TOML, etwa `["stadteinwaerts", "stadtauswaerts"]`.
+  hupometer prüft die Datei vorher wie beim Start und hebt vor jeder Änderung
+  die bisherige Fassung auf (die letzten 30, im Ordner
+  `.standort.toml.verlauf` neben der Datei). Unter „Verlauf und
+  Zurücksetzen“ holst du eine frühere Fassung zurück oder setzt alles außer
+  Ort (Name, Zeitzone, Tempolimit), Kamera (Gerät, Auflösung, Drehung,
+  Zuschnitt), Mikrofon (Gerät, Abtastrate, Pegelabgleich), Datenbank mit
+  Intervall und Modelldatei auf den Standard. Mit
+  `#einstellungen` am Ende der Adresse ist das Feld gleich offen.
+- **Automatisches Neuladen:** Sobald sich die Standortdatei ändert, über das
+  Feld oder im Editor, startet die Vorschau mit den neuen Werten.
 - In den ersten Sekunden (`warmup_frames`) lernt das System den Hintergrund
   und zählt noch nichts.
 - Zählungen in der Vorschau erscheinen nur im Terminal und werden **nicht**
   gespeichert.
+
+Solange die Vorschau läuft, kann jeder im selben Netz die Seite öffnen und
+über die Knöpfe und das Feld „Einstellungen“ die Standortdatei ändern.
+Starte sie deshalb nur im eigenen Netz und beende sie danach; soll nur der
+Pi selbst die Seite anbieten, starte mit `--host 127.0.0.1` und öffne sie
+über einen SSH-Tunnel (wie bei der
+[Kalibrierung](kalibrierung.md#datenschutz)).
 
 Die Vorschau beendest du nach der Einrichtung mit Strg+C. Der Dauerbetrieb
 ([Dauerbetrieb](betrieb.md#dauerbetrieb)) hat keine Vorschau.
@@ -223,6 +243,8 @@ classes = [
 Die Vorschau zeigt an jeder Spur die gemessene Größe, so findest du passende
 Grenzen. Ohne Kalibrierung nutzt du `mode = "area_px"` und legst die Grenzen
 in Pixeln fest. Das ist grob und hängt von der Entfernung zur Kamera ab.
+Einfacher geht es nach einer [Kalibrierung](kalibrierung.md): Dort ziehst du
+die Grenzen an den Größen deiner eingegebenen Fahrzeuge.
 
 ### Nachtmodus
 

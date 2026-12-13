@@ -40,6 +40,7 @@ from ..video.detector import Detection
 from ..video.overlay import draw_overlay
 from ..video.pipeline import VideoPipeline
 from ..video.source import OpenCVSource
+from . import settings
 from .site_file import apply_points
 
 log = logging.getLogger(__name__)
@@ -89,7 +90,7 @@ def page(info: dict[str, str], crop: Optional[CropConfig]) -> str:
     """Seite der Vorschau. ``crop`` rechnet Klicks ins ganze Kamerabild um."""
     c = crop or CropConfig(0.0, 0.0, 0.0, 0.0)
     js = f"const CROP={{top:{c.top},bottom:{c.bottom},left:{c.left},right:{c.right}}};"
-    return PAGE.replace("__INFO__", _info_html(info)).replace("__CROP__", js)
+    return PAGE.replace("__INFO__", _info_html(info)).replace("__CROP__", js).replace("__SETTINGS__", settings.PANEL)
 
 
 #: Kopfzeile, die nur die eigenen Seiten mitschicken. Ein Formular einer
@@ -180,7 +181,10 @@ def make_handler(
     info: Callable[[], dict[str, str]],
     crop: Callable[[], Optional[CropConfig]] = lambda: None,
     apply: Optional[Apply] = None,
+    site: Optional[Path] = None,
 ) -> type[BaseHTTPRequestHandler]:
+    """``site``: Standortdatei für das Feld „Einstellungen“ (None: nur lesen)."""
+
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, fmt: str, *args: object) -> None:  # leiser
             log.debug("HTTP %s", fmt % args)
@@ -198,25 +202,34 @@ def make_handler(
                 self._send(HTTPStatus.OK, "image/jpeg", frames.get(view, b""))
             elif url.path == "/stream.mjpg":
                 self._stream(view)
+            elif url.path == "/settings":
+                self._json(HTTPStatus.OK, settings.state(site))
             else:
                 self._send(HTTPStatus.NOT_FOUND, "text/plain", b"nicht gefunden")
 
         def do_POST(self) -> None:  # noqa: N802
             if not host_allowed(self):
                 return
-            if urlparse(self.path).path != "/apply":
+            path = urlparse(self.path).path
+            if path not in ("/apply", "/settings"):
                 self._send(HTTPStatus.NOT_FOUND, "text/plain", b"nicht gefunden")
                 return
             body = read_post(self)
             if body is None:
+                return
+            if path == "/settings":
+                ok, message = settings.http_post(site, body)
+                if ok:
+                    log.info("%s", message)
+                self._json(HTTPStatus.OK if ok else HTTPStatus.BAD_REQUEST, {"ok": ok, "message": message})
                 return
             try:
                 if apply is None:
                     raise ValueError("Keine Standortdatei: Vorschau mit -c <Datei> starten")
                 req = json.loads(body.decode())
                 message = apply(str(req["kind"]), [[float(x), float(y)] for x, y in req["points"]])
-            except (ConfigError, ValueError, TypeError, KeyError, OSError) as exc:
-                self._json(HTTPStatus.BAD_REQUEST, {"ok": False, "message": str(exc)})
+            except (ConfigError, ValueError, TypeError, KeyError, OSError, RecursionError) as exc:
+                self._json(HTTPStatus.BAD_REQUEST, {"ok": False, "message": str(exc) or type(exc).__name__})
                 return
             log.info("%s", message)
             self._json(HTTPStatus.OK, {"ok": True, "message": message})
@@ -345,7 +358,9 @@ class Preview:
             return 0.0
 
     def run(self) -> None:
-        server = QuietHTTPServer((self.host, self.port), make_handler(self.store, self._info, self._crop, self._apply))
+        server = QuietHTTPServer(
+            (self.host, self.port), make_handler(self.store, self._info, self._crop, self._apply, self.config_path)
+        )
         own_names()  # vor der ersten Anfrage, falls die Namensauflösung dauert
         threading.Thread(target=server.serve_forever, name="http", daemon=True).start()
         shown_host = self.host if self.host not in ("0.0.0.0", "") else "<IP-des-Pi>"
@@ -463,6 +478,7 @@ PAGE = r"""<!DOCTYPE html>
   Grüne Box: vollständig sichtbar (zählt für Tempo/Größe) · Violette Box:
   abgeschnitten. Änderungen an der Standortdatei werden automatisch geladen.</p>
   __INFO__
+  __SETTINGS__
  </div>
 </div>
 <script>
@@ -485,7 +501,8 @@ document.getElementById('clear').onclick=()=>{pts=[];fmt();};
 document.querySelectorAll('button[data-apply]').forEach(b=>b.onclick=()=>{
  fetch('/apply',{method:'POST',headers:{'Content-Type':'application/json','X-Hupometer':'1'},
   body:JSON.stringify({kind:b.dataset.apply,points:pts.map(full)})}).then(r=>r.json()).then(r=>{
-  document.getElementById('msg').textContent=r.message;if(r.ok){pts=[];fmt();}});});
+  document.getElementById('msg').textContent=r.message;
+  if(r.ok){pts=[];fmt();document.dispatchEvent(new Event('hupometer-settings-load'));}});});
 document.getElementById('copy').onclick=()=>{out.select();navigator.clipboard?navigator.clipboard.writeText(out.value):document.execCommand('copy');};
 function setSrc(){img.src=frozen?('/frame.jpg?view='+view+'&t='+Date.now()):('/stream.mjpg?view='+view);}
 document.querySelectorAll('button[data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;

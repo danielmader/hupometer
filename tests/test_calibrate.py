@@ -267,6 +267,43 @@ def test_class_limits_lie_between_the_marked_types(day_recording):
     assert 4.7 < classes[1]["max"] < 10.5
 
 
+def test_report_carries_the_changes_and_the_sizes_for_the_class_editor(day_recording, tmp_path):
+    """Der Browser zeigt die Änderungen mit Häkchen und die Größen der
+    eingegebenen Fahrzeuge für die Klassengrenzen."""
+    from datetime import datetime
+
+    from hupometer.calibrate import session as S
+    from hupometer.calibrate.replay import Dataset
+    from hupometer.calibrate.tune import Recording
+
+    config, rec, labels = day_recording
+    recording = Recording(Dataset(rec.frames, rec.size), labels, "tag")
+    result = S.analyse(config, [[recording]], tmp_path, datetime(2026, 12, 13, 14, 0), save=False)
+    assert result.changes and all(new != old for old, new in result.changes.values())
+    for path in result.changes:
+        assert f"{path.rpartition('.')[2]} = " in result.toml
+    editor = result.classes
+    assert editor is not None and editor["unit"] == "m"  # Tempo-Maßstab kam mit
+    assert {kind for kind, _ in editor["points"]} == {"rad", "auto", "lkw_bus"}
+    low, high = editor["limits"]
+    sizes = {kind: [s for k, s in editor["points"] if k == kind] for kind in ("rad", "auto", "lkw_bus")}
+    assert max(sizes["rad"]) < low < min(sizes["auto"]) and max(sizes["auto"]) < high < min(sizes["lkw_bus"])
+
+
+def test_report_warns_when_the_suggestion_loses_a_type():
+    from hupometer.calibrate.labels import Count, Label, Matching, Pair
+    from hupometer.calibrate.session import lost_kinds
+
+    def pairs(kinds):
+        return Matching([Pair(Label(float(i), 0, k), Count(float(i), 0)) for i, k in enumerate(kinds)])
+
+    before = pairs(["auto"] * 10 + ["rad"] * 3 + ["lkw_bus"] * 2)
+    after = pairs(["auto"] * 10 + ["rad"] * 1 + ["lkw_bus"] * 2)
+    (note,) = lost_kinds(before, after)
+    assert "Fahrrad" in note and "1 statt 3" in note
+    assert lost_kinds(before, before) == []
+
+
 # ------------------------------------------------------------------ Bericht
 
 
@@ -787,7 +824,11 @@ def test_day_and_night_sessions_are_tuned_together(night_recording, day_recordin
     assert {"video.night.min_light_area_px", "video.detector.min_area_px"} <= set(result.changes)
 
 
-def test_cli_evaluates_several_data_files_together(tmp_path, night_recording, day_recording):
+def test_cli_evaluates_several_data_files_together(tmp_path, monkeypatch, night_recording, day_recording):
+    import json
+    import urllib.request
+
+    from hupometer import cli
     from hupometer.calibrate.session import save_data
     from hupometer.cli import main
 
@@ -797,13 +838,41 @@ def test_cli_evaluates_several_data_files_together(tmp_path, night_recording, da
     out = tmp_path / "out"
 
     args = ["calibrate", "--data", str(tmp_path / "nacht.json.gz"), "--data", str(tmp_path / "tag.json.gz")]
-    assert main([*args, "--out", str(out)]) == 0
+    shown = []
+
+    def look(web):  # statt auf Strg+C zu warten: die Seite einmal abrufen
+        with urllib.request.urlopen(f"http://127.0.0.1:{web.port}/status", timeout=5) as r:
+            shown.append(json.loads(r.read()))
+
+    monkeypatch.setattr(cli, "wait_for_ctrl_c", look)
+    assert main([*args, "--host", "127.0.0.1", "--port", "0", "--out", str(out)]) == 0
+    (status,) = shown
+    assert status["state"] == "done" and "gemeinsame Auswertung" in status["result"]["text"]
 
     written = sorted(p.suffix for p in out.iterdir())
     assert written == [".toml", ".txt"]  # Rohdaten gibt es schon
     text = next(out.glob("*.txt")).read_text("utf-8")
     assert "gemeinsame Auswertung von 2 Sitzungen" in text
     assert "nacht.json.gz" in text and "tag.json.gz" in text and "alle zusammen" in text
+
+
+def test_cli_names_a_busy_port_after_saving_the_result(tmp_path, night_recording, day_recording, caplog):
+    import socket
+
+    from hupometer.calibrate.session import save_data
+    from hupometer.cli import main
+
+    night_cfg, _, (night, _) = _day_and_night(night_recording, day_recording)
+    save_data(tmp_path / "nacht.json.gz", night_cfg, night.labels, night.data)
+    out = tmp_path / "out"
+    with socket.socket() as busy:
+        busy.bind(("127.0.0.1", 0))
+        busy.listen()
+        port = busy.getsockname()[1]
+        args = ["calibrate", "--data", str(tmp_path / "nacht.json.gz"), "--host", "127.0.0.1", "--port", str(port)]
+        assert main([*args, "--out", str(out)]) == 1
+    assert "--no-web" in caplog.text and str(port) in caplog.text
+    assert sorted(p.suffix for p in out.iterdir()) == [".toml", ".txt"]
 
 
 def test_cli_refuses_sessions_with_another_counting_line(tmp_path, night_recording, day_recording, capsys):
@@ -890,7 +959,7 @@ def test_joint_run_starts_from_the_last_file_and_names_differences(tmp_path, nig
     from hupometer.cli import main
 
     args = _save_pair(tmp_path, night_recording, day_recording, {"video.tracker.max_missed_frames": 7})
-    assert main([*args, "--out", str(tmp_path / "out")]) == 0
+    assert main([*args, "--no-web", "--out", str(tmp_path / "out")]) == 0
     text = next((tmp_path / "out").glob("*.txt")).read_text("utf-8")
     assert "Ausgangspunkt: Einstellungen von tag.json.gz" in text
     assert "video.tracker.max_missed_frames" in text.split("Eingaben:")[0]

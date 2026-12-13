@@ -33,9 +33,9 @@ from ..video.night import Spot
 from ..video.pipeline import VideoPipeline
 from ..video.source import Frame, VideoSource
 from . import report
-from .labels import Count, Label, label_for_key
+from .labels import KIND_NAMES, Count, Label, Matching, label_for_key
 from .replay import AREA_FLOOR, Dataset, FrameData, Recorder
-from .scale import MIN_CARS, MIN_PER_CLASS, Suggestion, suggest_classes, suggest_speed
+from .scale import MIN_CARS, MIN_PER_CLASS, Suggestion, class_editor, suggest_classes, suggest_speed
 from .tune import Recording, TuneResult, coverage_notes, evaluate_all, get, search_space, tune, with_changes
 
 log = logging.getLogger(__name__)
@@ -152,6 +152,12 @@ class Result:
     text: str
     toml: str
     files: list[Path] = field(default_factory=list)
+    #: vorgeschlagene Änderungen: Einstellung -> (bisher, neu)
+    changes: dict[str, tuple[Any, Any]] = field(default_factory=dict)
+    #: Daten für die Klassengrenzen im Browser (``scale.class_editor``)
+    classes: Optional[dict[str, Any]] = None
+    #: Zeitpunkt der Sitzung, für den Verlauf der Standortdatei
+    stamp: str = ""
 
 
 class CalibrationSession:
@@ -545,6 +551,7 @@ def analyse(
         lines = [f"Kalibrierung {stamp}, {_describe(recordings[0])[0]}", *notes, "", "Eingaben:"]
         lines += report.label_summary(recordings[0].labels, names)
     changes: dict[str, tuple[Any, Any]] = {}
+    editor: Optional[dict[str, Any]] = None
     # Ohne Eingaben wäre jede Zählung einer Sitzung ein Fehler
     keep = [i for i, r in enumerate(recordings) if r.labels]
     silent = [f"{r.name}: keine Eingaben, nicht abgestimmt." for r in recordings if not r.labels]
@@ -554,7 +561,7 @@ def analyse(
     recordings = groups[0]
     if keep:
         tuned = tune(config, groups)
-        found, changes = _suggestions(config, tuned)
+        found, changes, editor = _suggestions(config, tuned)
         coverage = coverage_notes(config, [r.data for r in recordings])
         if joint:
             lags = ", ".join(f"{r.name} {p.lag:.1f} s" for r, p in zip(recordings, tuned.after.parts, strict=True))
@@ -576,6 +583,7 @@ def analyse(
             lines += [*report.variant_lines(tuned.variants, "live" if save else "Rohdaten"), ""]
         lines += [
             *found,
+            *lost_kinds(tuned.before.matching, tuned.after.matching),
             "",
             "Geänderte Einstellungen:" if changes else "Keine Änderung nötig.",
             *(f"  {p}: {report.short(o)} -> {report.short(n)}" for p, (o, n) in changes.items()),
@@ -593,12 +601,32 @@ def analyse(
     )
     files[0].write_text(text + "\n", "utf-8")
     files[1].write_text(toml, "utf-8")
-    return Result(text, toml, files)
+    return Result(text, toml, files, changes, editor, stamp)
 
 
-def _suggestions(config: Config, tuned: TuneResult) -> tuple[list[str], dict[str, tuple[Any, Any]]]:
-    """Tempo-Maßstab und Klassen auf Basis der abgestimmten Einstellungen.
-    Alle Sitzungen haben dieselbe Bildgröße (``check_joint``)."""
+def lost_kinds(before: Matching, after: Matching) -> list[str]:
+    """Warnung je Typ, den die vorgeschlagenen Einstellungen höchstens noch
+    halb so oft erkennen wie die bisherigen (z. B. Fahrräder unter einer
+    größeren Mindestfläche)."""
+    notes = []
+    for kind, name in KIND_NAMES.items():
+        was = sum(p.label.kind == kind for p in before.pairs)
+        now = sum(p.label.kind == kind for p in after.pairs)
+        if was >= 2 and now <= was / 2:
+            notes.append(
+                f"Achtung: {name} erkennt hupometer mit den vorgeschlagenen Einstellungen {now} statt {was} Mal. "
+                "Im Browser lassen sich einzelne Änderungen abwählen."
+            )
+    return notes
+
+
+def _suggestions(
+    config: Config, tuned: TuneResult
+) -> tuple[list[str], dict[str, tuple[Any, Any]], Optional[dict[str, Any]]]:
+    """Tempo-Maßstab auf Basis der abgestimmten Einstellungen, Klassen auf
+    Basis der bisherigen mit dem Tempo-Maßstab: Die Abstimmung kann kleine
+    Fahrzeuge verlieren (größere Mindestfläche), ihre Größe braucht es für die
+    Grenzen trotzdem. Alle Sitzungen haben dieselbe Bildgröße (``check_joint``)."""
     size = tuned.recordings[0].data.size
     notes: list[str] = []
     final = tuned.config
@@ -616,17 +644,24 @@ def _suggestions(config: Config, tuned: TuneResult) -> tuple[list[str], dict[str
         speed = None
         notes.append(f"Tempo: Vorschlag nicht möglich ({e}).")
     classes: Optional[Suggestion] = None
+    editor: Optional[dict[str, Any]] = None
     try:
         if final.video.detector.method == "model":
             notes.append("Klassen: bei Tag vom Erkennungsmodell (video.model), daher keine Grenzen nach Größe.")
-        elif (classes := suggest_classes(final, evaluate_all(final, tuned.recordings).matching, size)) is None:
-            notes.append(
-                f"Klassen: kein Vorschlag – zu wenige markierte Fahrzeuge je Typ bei Tag (je mindestens "
-                f"{MIN_PER_CLASS}), oder die Typen sind nach Größe nicht zu trennen."
-            )
         else:
-            notes.append("Klassen: " + classes.note)
-            final = with_changes(final, classes.changes)
+            # gemessen mit den Einstellungen des Nutzers samt Tempo-Vorschlag, nicht mit den getunten
+            measured = with_changes(config, speed.changes) if speed is not None and speed.changes else config
+            matching = evaluate_all(measured, tuned.recordings).matching
+            classes = suggest_classes(measured, matching, size)
+            if classes is None:
+                notes.append(
+                    f"Klassen: kein Vorschlag – zu wenige markierte Fahrzeuge je Typ bei Tag (je mindestens "
+                    f"{MIN_PER_CLASS}), oder die Typen sind nach Größe nicht zu trennen."
+                )
+            else:
+                notes.append("Klassen: " + classes.note)
+                final = with_changes(final, classes.changes)
+            editor = class_editor(measured, matching, size, classes)
     except (ValueError, ConfigError) as e:
         log.exception("Klassen-Vorschlag gescheitert")
         classes = None
@@ -636,7 +671,7 @@ def _suggestions(config: Config, tuned: TuneResult) -> tuple[list[str], dict[str
         old, new = get(config, path), get(final, path)
         if old != new:
             changes[path] = (old, new)
-    return notes, {p: (_plain(o), _plain(n)) for p, (o, n) in changes.items()}
+    return notes, {p: (_plain(o), _plain(n)) for p, (o, n) in changes.items()}, editor
 
 
 def _plain(value: Any) -> Any:

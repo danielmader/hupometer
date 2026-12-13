@@ -52,7 +52,9 @@ als `video.max_fps` erlaubt, warnt `hupometer check`, und die Bildrate sinkt.
    Eintragen braucht er Schreibrechte im Ordner der Standortdatei; fehlen
    sie, zeigt er die Zeile zum Eintragen.
 
-2. In der Standortdatei einschalten:
+2. In der Standortdatei einschalten, im Feld „Einstellungen der
+   Standortdatei“ von Vorschau oder Kalibrierung (Erkennung → `method`) oder
+   von Hand:
 
    ```toml
    [video.detector]

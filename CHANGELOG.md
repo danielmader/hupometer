@@ -8,6 +8,10 @@ Alle wichtigen Änderungen an diesem Projekt. Format nach
 
 ### Behoben
 
+- Kalibrierung: Klassengrenzen misst hupometer mit den bisherigen
+  Einstellungen. Erhöhte der Vorschlag `min_area_px`, fielen kleine
+  Fahrzeuge heraus, und es gab keinen Klassenvorschlag. Verliert der
+  Vorschlag einen Typ zum großen Teil, warnt der Bericht.
 - Ein laufendes Programm liest `default.toml` nicht mehr neu. Wurde sie
   während einer Kalibrierung aktualisiert, scheiterten Abstimmung,
   Tempo- und Klassenvorschlag an „Unbekannter Schlüssel“.
@@ -31,6 +35,16 @@ Alle wichtigen Änderungen an diesem Projekt. Format nach
 
 ### Hinzugefügt
 
+- Einstellungen im Browser: Vorschau und Kalibrierung zeigen jeden Wert der
+  Standortdatei mit Erklärung; ändern, auf den Standard setzen, frühere
+  Fassungen zurückholen (hupometer hebt vor jeder Änderung die bisherige
+  auf) oder alles außer Ort, Kamera, Mikrofon, Datenbank und Modelldatei
+  zurücksetzen. Auch
+  die Erkennung (Bewegung oder Modell) lässt sich hier umschalten.
+- Kalibrierung: Der Bericht im Browser übernimmt angehakte Änderungen in die
+  Standortdatei, und die Klassengrenzen lassen sich an den Größen der
+  eingegebenen Fahrzeuge ziehen. `calibrate --data` öffnet dieselbe Seite
+  (`--no-web` ohne).
 - `hupometer` ohne Befehl zeigt die Hilfe mit den wichtigsten Beispielen
   statt einer Fehlermeldung; `hupometer -h` zeigt sie ebenso.
 - Notebook `notebooks/labor.ipynb` zum Ausprobieren am PC: Geometrie,
