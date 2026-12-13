@@ -137,8 +137,8 @@ HYBRID_IOU = 0.3
 HYBRID_INSIDE = 0.7
 #: ... und dabei mindestens diesen Anteil von dessen Fläche hat: Ein kleines
 #: parkendes Auto im Rahmen eines vorbeifahrenden Lkw gibt dem Lkw nicht
-#: seinen Typ. Ein Schatten darf den bewegten Rahmen also bis auf etwa das
-#: Sechsfache der Fläche des Fahrzeugs vergrößern.
+#: seinen Typ. Mit diesem Anteil darf ein Schatten den bewegten Rahmen bis
+#: auf knapp das Siebenfache der Fläche des Fahrzeugs vergrößern.
 HYBRID_MIN_SHARE = 0.15
 
 
