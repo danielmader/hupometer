@@ -10,16 +10,17 @@ import logging
 import threading
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Optional
 
 import numpy as np
 
-from ..config import VideoConfig
+from ..config import DETECTOR_METHODS, VideoConfig, check_model_classes, uses_model
 from ..events import OperationTick
 from .counter import VehicleCounter
 from .detector import Detection, MotionDetector, Preprocessor
 from .geometry import in_view
-from .model import ModelDetector
+from .model import ModelDetector, label_by_model
 from .night import LightDetector, NightSwitch
 from .source import Frame, VideoSource, VideoSourceError, create_source
 
@@ -32,6 +33,15 @@ FrameHook = Callable[[np.ndarray, list[Detection], "VideoPipeline"], None]
 TICK_INTERVAL_S = 10.0
 #: Größere Lücken zwischen zwei Bildern zählen nicht als ausgewertete Zeit
 MAX_GAP_S = 2.0
+
+
+@dataclass(frozen=True)
+class MethodStats:
+    """Was eine Erkennung gezählt hat, solange sie eingeschaltet war."""
+
+    method: str
+    seconds: float
+    totals: dict[str, int]
 
 
 class VideoPipeline:
@@ -55,12 +65,19 @@ class VideoPipeline:
         # Die Bewegungserkennung läuft immer mit: Nachts braucht der
         # Lichtdetektor ihre Maske, und ihr Hintergrund muss dann gelernt sein.
         self.detector = MotionDetector(self.cfg.detector, self.cfg.roi.polygon)
-        self.model = (
-            ModelDetector(self.cfg.model, self.cfg.roi.polygon) if self.cfg.detector.method == "model" else None
-        )
+        self.method = self.cfg.detector.method
+        self.model = ModelDetector(self.cfg.model, self.cfg.roi.polygon) if uses_model(self.method) else None
+        #: Rahmen des Modells im letzten Bild (für die Rohdaten der Kalibrierung)
+        self.model_detections: list[Detection] = []
         self.night = NightSwitch(cfg.night)
         self.lights = LightDetector(cfg.night)
-        self.counter: Optional[VehicleCounter] = None
+        # je Erkennung ein Zähler, damit die Vorschau umschalten kann, ohne
+        # dass sich die Zählungen mischen
+        self.counters: dict[str, VehicleCounter] = {}
+        self._seconds: dict[str, float] = {}
+        self._size: Optional[tuple[int, int]] = None
+        self._active: Optional[str] = None  # Erkennung des letzten Bildes
+        self._night = False  # für die Meldung beim Wechsel, unabhängig vom Zähler
         self._wall_offset: Optional[float] = None
         self._last_t: Optional[float] = None
         self._tick_seconds = 0.0
@@ -124,51 +141,90 @@ class VideoPipeline:
         assert self._wall_offset is not None
         return self._wall_offset + t
 
+    @property
+    def counter(self) -> Optional[VehicleCounter]:
+        """Zähler der eingeschalteten Erkennung (None vor dem ersten Bild)."""
+        return self.counters.get(self.method)
+
+    def set_method(self, method: str) -> None:
+        """Schaltet die Erkennung um, ohne Neustart; das Hintergrundmodell
+        bleibt gelernt. Lädt das Erkennungsmodell beim ersten Bedarf."""
+        if method not in DETECTOR_METHODS:
+            raise ValueError(f"Unbekannte Erkennung: {method!r}")
+        if uses_model(method):
+            check_model_classes(self.cfg)
+            if self.model is None:
+                self.model = ModelDetector(self.cfg.model, self.cfg.roi.polygon)
+        self.method = method
+
+    def method_stats(self) -> list[MethodStats]:
+        """Je Erkennung, die schon gelaufen ist: Laufzeit und Zählungen."""
+        # Kopien: läuft im Thread der Seite, während die Pipeline Zähler anlegt
+        counters, seconds = list(self.counters.items()), dict(self._seconds)
+        return [MethodStats(m, seconds.get(m, 0.0), dict(c.totals)) for m, c in counters]
+
     def process_frame(self, frame: Frame) -> None:
         image = self.pre(frame.image)
         h, w = image.shape[:2]
-        if self.counter is None or (self.counter.width, self.counter.height) != (w, h):
+        method = self.method  # einmal je Bild: die Vorschau schaltet aus einem anderen Thread um
+        if self._size != (w, h):
+            self._size = (w, h)
             self._wall_offset = time.time() - frame.t
-            self.counter = VehicleCounter(self.cfg, w, h, self.wall_clock)
+            self.counters.clear()
+            self._seconds.clear()
             log.info("Verarbeitungsauflösung %dx%d", w, h)
+        if self._active != method and self._active in self.counters:
+            # Spuren der bisherigen Erkennung abschließen: Nach dem Zurückschalten
+            # fänden sie sonst Fahrzeuge, die viel später kommen
+            for ev in self.counters[self._active].finish():
+                self.sink(ev)
+        self._active = method
+        counter = self.counters.get(method)
+        if counter is None:
+            counter = self.counters[method] = VehicleCounter(self.cfg, w, h, self.wall_clock)
 
         detections = self.detector.detect(image)
-        if self._update_night_mode(image, frame.t):
+        self.model_detections = []
+        if self._update_night_mode(counter, image, frame.t):
             if not self.detector.warming_up:
                 assert self.detector.last_mask is not None
                 detections = self.lights.detect(image, self.detector.last_mask)
-        elif self.model is not None and not self.detector.warming_up:
+        elif uses_model(method) and self.model is not None and not self.detector.warming_up:
             # erst nach der Lernphase, wie die Bewegungserkennung: So zählen
             # beide ab demselben Bild, und die Kalibrierung vergleicht fair
-            detections = self.model.detect(image)
+            self.model_detections = self.model.detect(image)
+            detections = (
+                self.model_detections if method == "model" else label_by_model(detections, self.model_detections)
+            )
         complete = [self.detector.fully_visible(d, w, h) for d in detections]
-        for ev in self.counter.process(detections, complete, frame.t):
+        for ev in counter.process(detections, complete, frame.t):
             self.sink(ev)
 
-        self._account(frame.t)
+        self._account(frame.t, method)
         if self.frame_hook is not None:
             self.frame_hook(image, detections, self)
 
-    def _update_night_mode(self, image: np.ndarray, t: float) -> bool:
+    def _update_night_mode(self, counter: VehicleCounter, image: np.ndarray, t: float) -> bool:
         """Tag/Nacht nach der Helligkeit im Auswertebereich."""
         import cv2
 
-        assert self.counter is not None
         roi = self.detector.roi_mask(image.shape[1], image.shape[0])
         brightness = float(np.mean(cv2.mean(image, mask=roi)[:3]))
         night = self.night.update(brightness, t)
-        if night != self.counter.night_mode:
+        if night != self._night:
+            self._night = night
             log.info("Nachtmodus %s (Helligkeit %.0f)", "an" if night else "aus", brightness)
-        for ev in self.counter.set_night_mode(night):
+        for ev in counter.set_night_mode(night):
             self.sink(ev)
         return night
 
-    def _account(self, t: float) -> None:
+    def _account(self, t: float, method: str) -> None:
         self.frames_total += 1
         if self._last_t is not None:
             dt = t - self._last_t
             if 0 < dt < MAX_GAP_S:
                 self._tick_seconds += dt
+                self._seconds[method] = self._seconds.get(method, 0.0) + dt
                 self._dt_avg = 0.95 * self._dt_avg + 0.05 * dt if self._dt_avg else dt
                 self.fps = 1.0 / self._dt_avg
         self._last_t = t
@@ -189,8 +245,8 @@ class VideoPipeline:
             self._tick_frames = 0
 
     def _finish(self) -> None:
-        if self.counter is not None:
-            for ev in self.counter.finish():
+        for counter in self.counters.values():
+            for ev in counter.finish():
                 self.sink(ev)
         self._emit_tick(force=True)
 

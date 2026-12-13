@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from ..config import DETECTOR_METHODS
 from .detector import Detection
 from .geometry import to_pixels
 
@@ -113,7 +114,7 @@ def draw_overlay(image: np.ndarray, detections: list[Detection], pipeline) -> np
             cv.text(label, (x, max(14, y - 5)), CYAN)
 
     # Kopfzeile
-    info = f"{pipeline.fps:4.1f} fps"
+    info = f"{DETECTOR_METHODS[pipeline.method]}  {pipeline.fps:4.1f} fps"
     if counter is not None and counter.night_mode:
         info += "  Nacht"
     if pipeline.detector.warming_up:  # auch das Modell wartet die Lernphase ab

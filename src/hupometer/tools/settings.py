@@ -15,7 +15,7 @@ from importlib import resources
 from pathlib import Path
 from typing import Any, Optional
 
-from ..config import load_config
+from ..config import DETECTOR_METHODS, load_config
 from . import site_file
 
 #: Überschrift je Abschnitt; die Reihenfolge ist die von ``default.toml``
@@ -42,7 +42,7 @@ CHOICES = {
     "logging.level": ["DEBUG", "INFO", "WARNING", "ERROR"],
     "video.backend": ["opencv", "picamera2"],
     "video.rotate": ["0", "90", "180", "270"],
-    "video.detector.method": ["motion", "model"],
+    "video.detector.method": list(DETECTOR_METHODS),
     "video.classify.mode": ["area_px", "length_m"],
     "video.night.mode": ["auto", "on", "off"],
     "audio.backend": ["arecord"],

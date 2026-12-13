@@ -18,7 +18,8 @@ class Detection:
     w: int
     h: int
     area: float  # Konturfläche in Pixeln (beim Erkennungsmodell: Rahmenfläche)
-    #: Klasse aus dem Erkennungsmodell (Name aus video.classify); leer bei Bewegung
+    #: Klasse aus dem Erkennungsmodell (Name aus video.classify); bei Bewegung
+    #: leer, mit ``hybrid`` die des Modellrahmens, der sich mit ihr deckt
     label: str = ""
 
     @property

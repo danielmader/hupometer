@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import os
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -123,6 +124,32 @@ class ModelDetector:
         h, w = image.shape[:2]
         roi = to_pixels(self.roi_polygon, w, h).astype(np.float32)
         return [d for d in found if cv2.pointPolygonTest(roi, (float(d.centroid[0]), float(d.centroid[1])), False) >= 0]
+
+
+#: Ein Modellrahmen nennt den Typ eines bewegten Rahmens, wenn sie sich so
+#: weit decken (Schnittfläche durch Vereinigungsfläche). Gemessen an beiden
+#: Rahmen: Ein Radfahrer vor einem parkenden Auto liegt ganz in dessen
+#: Rahmen, ist aber kein Auto.
+HYBRID_IOU = 0.3
+
+
+def _iou(a: Detection, b: Detection) -> float:
+    w = min(a.x + a.w, b.x + b.w) - max(a.x, b.x)
+    h = min(a.y + a.h, b.y + b.h) - max(a.y, b.y)
+    inter = max(w, 0) * max(h, 0)
+    union = a.w * a.h + b.w * b.h - inter
+    return inter / union if union > 0 else 0.0
+
+
+def label_by_model(moving: list[Detection], found: list[Detection]) -> list[Detection]:
+    """Bewegte Rahmen mit dem Typ des Modellrahmens, der sich am besten mit
+    ihnen deckt (``HYBRID_IOU``); ohne solchen bleiben sie ohne Typ, dann
+    gilt ``video.classify``. Lage und Fläche bleiben die der Bewegung."""
+    named = []
+    for d in moving:
+        best = max(found, key=lambda f: _iou(d, f), default=None)
+        named.append(replace(d, label=best.label) if best is not None and _iou(d, best) >= HYBRID_IOU else d)
+    return named
 
 
 def matches(path: Path, sha256: str) -> bool:

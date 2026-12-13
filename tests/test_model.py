@@ -534,7 +534,8 @@ def test_a_model_slower_than_the_frame_rate_stops_early_and_is_not_suggested(tmp
     monkeypatch.setattr(session_module, "_clock", lambda: next(clock) / 1000)
     found = session._replays()
     model = next(d for d in found if d.changes == {"video.detector.method": "model"})
-    assert model.too_slow and not any(d.too_slow for d in found if d is not model)
+    # mit "hybrid" läuft das Modell ebenso in jedem Bild
+    assert {d.changes.get("video.detector.method") for d in found if d.too_slow} == {"model", "hybrid"}
     assert len(model.frames) < 80  # abgebrochen, ohne den ganzen Puffer abzuspielen
     assert any("200 ms" in n for n in session.notes)
 

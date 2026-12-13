@@ -76,6 +76,10 @@ Wichtige Bedienelemente:
   ihren Ordner; `/etc/hupometer/` gehört meist root.
 - **Standbild** friert das Bild ein, damit du präzise klicken kannst.
 - **Bewegungsmaske** zeigt, was der Detektor als bewegt ansieht.
+- **Erkennung** schaltet zwischen Bewegung, Modell und Bewegung + Modell um,
+  ohne Neustart und nur in der Vorschau; die Tabelle darunter vergleicht die
+  Zählungen je Stunde ([Vergleich in der Vorschau](modell.md#vergleich-in-der-vorschau)).
+  Modell und Bewegung + Modell brauchen die Modelldatei.
 - **Einstellungen der Standortdatei** (unten rechts): jeder Wert aus
   `default.toml` mit seiner Erklärung, nach Abschnitten. Gelb sind die Werte,
   die in der Standortdatei stehen; für alle anderen gilt der Standard. Einen

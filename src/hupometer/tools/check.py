@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ..config import Config, VideoConfig
+from ..config import Config, VideoConfig, uses_model
 
 OK = "  [ OK ]"
 WARN = "  [WARN]"
@@ -35,7 +35,7 @@ class Checker:
         self.check_database()
         if self.cfg.video.enabled:
             self.check_geometry()
-            if self.cfg.video.detector.method == "model":
+            if uses_model(self.cfg.video.detector.method):
                 self.check_model()
             self.check_camera()
         else:

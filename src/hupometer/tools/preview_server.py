@@ -34,7 +34,7 @@ from urllib.parse import parse_qs, urlparse
 
 import numpy as np
 
-from ..config import Config, ConfigError, CropConfig, ModelError
+from ..config import DETECTOR_METHODS, Config, ConfigError, CropConfig, ModelError
 from ..events import VehicleEvent
 from ..video.detector import Detection
 from ..video.overlay import draw_overlay
@@ -182,8 +182,11 @@ def make_handler(
     crop: Callable[[], Optional[CropConfig]] = lambda: None,
     apply: Optional[Apply] = None,
     site: Optional[Path] = None,
+    methods: Optional[Callable[[], dict[str, Any]]] = None,
+    switch: Optional[Callable[[str], str]] = None,
 ) -> type[BaseHTTPRequestHandler]:
-    """``site``: Standortdatei für das Feld „Einstellungen“ (None: nur lesen)."""
+    """``site``: Standortdatei für das Feld „Einstellungen“ (None: nur lesen);
+    ``methods`` und ``switch``: Zählungen je Erkennung und Umschalten."""
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, fmt: str, *args: object) -> None:  # leiser
@@ -204,6 +207,8 @@ def make_handler(
                 self._stream(view)
             elif url.path == "/settings":
                 self._json(HTTPStatus.OK, settings.state(site))
+            elif url.path == "/methods":
+                self._json(HTTPStatus.OK, methods() if methods else {"active": "", "methods": []})
             else:
                 self._send(HTTPStatus.NOT_FOUND, "text/plain", b"nicht gefunden")
 
@@ -211,7 +216,7 @@ def make_handler(
             if not host_allowed(self):
                 return
             path = urlparse(self.path).path
-            if path not in ("/apply", "/settings"):
+            if path not in ("/apply", "/settings", "/method"):
                 self._send(HTTPStatus.NOT_FOUND, "text/plain", b"nicht gefunden")
                 return
             body = read_post(self)
@@ -224,11 +229,16 @@ def make_handler(
                 self._json(HTTPStatus.OK if ok else HTTPStatus.BAD_REQUEST, {"ok": ok, "message": message})
                 return
             try:
-                if apply is None:
-                    raise ValueError("Keine Standortdatei: Vorschau mit -c <Datei> starten")
                 req = json.loads(body.decode())
-                message = apply(str(req["kind"]), [[float(x), float(y)] for x, y in req["points"]])
-            except (ConfigError, ValueError, TypeError, KeyError, OSError, RecursionError) as exc:
+                if path == "/method":
+                    if switch is None:
+                        raise ValueError("Umschalten gibt es nur in der Vorschau")
+                    message = switch(str(req["method"]))
+                elif apply is None:
+                    raise ValueError("Keine Standortdatei: Vorschau mit -c <Datei> starten")
+                else:
+                    message = apply(str(req["kind"]), [[float(x), float(y)] for x, y in req["points"]])
+            except (ConfigError, ModelError, ValueError, TypeError, KeyError, OSError, RecursionError) as exc:
                 self._json(HTTPStatus.BAD_REQUEST, {"ok": False, "message": str(exc) or type(exc).__name__})
                 return
             log.info("%s", message)
@@ -308,12 +318,52 @@ class Preview:
         self.store = FrameStore()
         self.stop = threading.Event()
         self.cfg: Optional[Config] = None
+        self.pipe: Optional[VideoPipeline] = None
+        self._chosen: Optional[str] = None  # Erkennung, auf die die Seite umgeschaltet hat
         self._last_frame_time = 0.0
 
     def _apply(self, kind: str, points: list[list[float]]) -> str:
         if self.config_path is None:
             raise ValueError("Keine Standortdatei: Vorschau mit -c <Datei> starten")
         return apply_points(self.config_path, kind, points)
+
+    def _methods(self) -> dict[str, Any]:
+        """Zählungen je Erkennung, seit die Vorschau die Datei geladen hat."""
+        pipe = self.pipe
+        if pipe is None:
+            return {"active": "", "methods": []}
+        stats = {s.method: s for s in pipe.method_stats()}
+        rows = []
+        for method, name in DETECTOR_METHODS.items():
+            s = stats.get(method)
+            rows.append(
+                {"method": method, "name": name, "seconds": s.seconds if s else 0.0, "totals": s.totals if s else {}}
+            )
+        return {"active": pipe.method, "methods": rows}
+
+    def _switch(self, method: str) -> str:
+        pipe = self.pipe
+        if pipe is None:
+            raise ValueError("Die Vorschau startet noch")
+        pipe.set_method(method)
+        self._chosen = method
+        name = DETECTOR_METHODS[method]
+        log.info("Erkennung umgeschaltet: %s (nur in der Vorschau)", name)
+        return f"Erkennung: {name}. Gilt nur in der Vorschau; dauerhaft unter Einstellungen → video.detector.method."
+
+    def _take_chosen_method(self, pipe: VideoPipeline) -> None:
+        """Eine Videodatei beginnt von vorn: die umgeschaltete Erkennung bleibt."""
+        if self._chosen is None or self._chosen == pipe.method:
+            return
+        try:
+            pipe.set_method(self._chosen)
+        except (ConfigError, ModelError, ValueError) as exc:
+            log.error("Erkennung %s nicht möglich: %s", DETECTOR_METHODS.get(self._chosen, self._chosen), exc)
+            self._chosen = None
+
+    def _forget_chosen_method(self) -> None:
+        """Die Standortdatei hat sich geändert: ihre Erkennung gilt."""
+        self._chosen = None
 
     def _crop(self) -> Optional[CropConfig]:
         return self.cfg.video.crop if self.cfg is not None else None
@@ -359,7 +409,10 @@ class Preview:
 
     def run(self) -> None:
         server = QuietHTTPServer(
-            (self.host, self.port), make_handler(self.store, self._info, self._crop, self._apply, self.config_path)
+            (self.host, self.port),
+            make_handler(
+                self.store, self._info, self._crop, self._apply, self.config_path, self._methods, self._switch
+            ),
         )
         own_names()  # vor der ersten Anfrage, falls die Namensauflösung dauert
         threading.Thread(target=server.serve_forever, name="http", daemon=True).start()
@@ -400,12 +453,16 @@ class Preview:
                     self.stop.wait(MODEL_RETRY_S)
                     continue
                 model_error = ""
+                self._take_chosen_method(pipe)
+                self.pipe = pipe
                 th = threading.Thread(target=pipe.run, name="video", daemon=True)
                 th.start()
                 changed = self._wait_for_change(mtime, pipe)
+                self.pipe = None
                 pipe_stop.set()
                 th.join(timeout=10)
                 if changed:
+                    self._forget_chosen_method()
                     log.info("Konfiguration geändert – lade neu.")
                 elif pipe.finished.is_set() and self.video_file and not self.stop.is_set():
                     log.info("Videodatei zu Ende – starte von vorn.")
@@ -440,6 +497,7 @@ PAGE = r"""<!DOCTYPE html>
  textarea{width:100%;height:70px;background:#000;color:#9f9;font-family:monospace;font-size:13px}
  table.info{border-collapse:collapse;font-size:12px;margin-top:10px}
  table.info th{text-align:left;padding:2px 8px 2px 0;color:#aaa;font-weight:normal;vertical-align:top}
+ #mtab td{padding:1px 10px 1px 0}
  code{color:#fd6;word-break:break-all}
  .hint{color:#aaa;font-size:13px}
 </style></head><body>
@@ -453,6 +511,13 @@ PAGE = r"""<!DOCTYPE html>
    <button data-view="mask">Bewegungsmaske</button>
    <button data-view="raw">Rohbild</button>
    <button id="freeze">Standbild</button>
+  </div>
+  <div>
+   Erkennung: <span id="mbtn"></span> <span id="mmsg" class="hint"></span>
+   <table id="mtab" class="info"></table>
+   <p class="hint">Umschalten ohne Neustart, nur in der Vorschau. Jede Erkennung zählt für sich, solange sie
+   eingeschaltet ist; vergleichen lassen sich die Zählungen je Stunde. Nach einer Änderung der Standortdatei
+   beginnt der Vergleich neu, und es gilt wieder ihre Erkennung.</p>
   </div>
   <p class="hint">Ins Bild klicken, um Punkte zu sammeln. Die Werte sind normiert
   (0…1) und beziehen sich auf das ganze Kamerabild, auch wenn es zugeschnitten
@@ -508,6 +573,23 @@ function setSrc(){img.src=frozen?('/frame.jpg?view='+view+'&t='+Date.now()):('/s
 document.querySelectorAll('button[data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;
  document.querySelectorAll('button[data-view]').forEach(x=>x.classList.toggle('on',x===b));setSrc();});
 document.getElementById('freeze').onclick=function(){frozen=!frozen;this.classList.toggle('on',frozen);setSrc();};
+// ------------------------------------------- Erkennungen im Vergleich
+const mesc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function methods(){fetch('/methods').then(r=>r.json()).then(s=>{
+ document.getElementById('mbtn').innerHTML=s.methods.map(m=>'<button data-method="'+mesc(m.method)+'"'+
+  (m.method===s.active?' class="on"':'')+'>'+mesc(m.name)+'</button>').join('');
+ const dirs=[...new Set(s.methods.flatMap(m=>Object.keys(m.totals)))];
+ document.getElementById('mtab').innerHTML=s.methods.some(m=>m.seconds>0)?'<tr><th>Erkennung</th><th>Minuten</th>'+
+  dirs.map(d=>'<th>'+mesc(d)+'</th>').join('')+'<th>je Stunde</th></tr>'+s.methods.filter(m=>m.seconds>0).map(m=>{
+   const sum=Object.values(m.totals).reduce((a,b)=>a+b,0);
+   return '<tr><td>'+mesc(m.name)+'</td><td>'+(m.seconds/60).toFixed(1)+'</td>'+dirs.map(d=>'<td>'+(m.totals[d]||0)+'</td>').join('')+
+    '<td>'+(m.seconds>=60?(sum*3600/m.seconds).toFixed(0):'–')+'</td></tr>';}).join(''):'';
+}).catch(()=>{});}
+document.getElementById('mbtn').addEventListener('click',e=>{const m=e.target.dataset&&e.target.dataset.method;if(!m)return;
+ fetch('/method',{method:'POST',headers:{'Content-Type':'application/json','X-Hupometer':'1'},body:JSON.stringify({method:m})})
+  .then(r=>r.json()).then(r=>{document.getElementById('mmsg').textContent=r.message;methods();})
+  .catch(()=>{document.getElementById('mmsg').textContent='Keine Verbindung zu hupometer';});});
+methods();setInterval(methods,2000);
 fmt();
 </script></body></html>
 """

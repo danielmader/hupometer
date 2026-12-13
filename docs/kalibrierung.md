@@ -102,13 +102,13 @@ zählt, gilt nicht als Fehler.
   Mindestlänge einer Spur und nachts Lichtschwelle, Lichtgröße, Gruppierung
   und `vehicle_length_px`.
   Außerdem wertet es die Bilder mit einem empfindlicheren und einem
-  unempfindlicheren Hintergrundmodell (`var_threshold`) erneut aus (mit dem
-  Erkennungsmodell nur, wenn die Sitzung Nachtbilder hat), dazu einmal mit
+  unempfindlicheren Hintergrundmodell (`var_threshold`) erneut aus (mit
+  `method = "model"` nur, wenn die Sitzung Nachtbilder hat), dazu einmal mit
   unveränderten Einstellungen als Kontrolle. Ein anderes
   Hintergrundmodell schlägt hupometer nur vor, wenn es besser zählt als
   diese Kontrolle. Liegt das [Erkennungsmodell](modell.md) bereit, wertet
-  hupometer die Bilder auch mit der jeweils anderen Erkennung aus
-  (Bewegung oder Modell) und zeigt den Vergleich im Abschnitt „Erkennung im
+  hupometer die Bilder auch mit den beiden anderen Erkennungen aus
+  (Bewegung, Modell, Bewegung + Modell) und zeigt den Vergleich im Abschnitt „Erkennung im
   Vergleich“. Mit `--quick` entfällt das, und die Auswertung ist
   schneller fertig.
 - **Tempo-Maßstab:** Aus der Länge der Fahrzeuge, die du als Auto
@@ -128,8 +128,9 @@ zählt, gilt nicht als Fehler.
   sonst kleine Fahrzeuge wie Fahrräder heraus. Erkennt hupometer einen Typ
   mit den vorgeschlagenen Einstellungen höchstens halb so oft wie vorher,
   warnt der Bericht; dann die betreffende Änderung abwählen.
-  Mit dem [Erkennungsmodell](modell.md) kommt der Typ bei Tag vom Modell;
-  dann schlägt hupometer keine Grenzen vor.
+  Mit `method = "model"` ([Erkennungsmodell](modell.md)) kommt der Typ bei
+  Tag vom Modell; dann schlägt hupometer keine Grenzen vor. Mit `"hybrid"`
+  gelten die Grenzen für Fahrzeuge, denen das Modell keinen Typ gibt.
 
 Bei wenigen Fahrzeugen ist der Vorschlag nur so gut wie die Stichprobe. Am
 besten kalibrierst du zu einer Zeit mit regem Verkehr, und einmal bei Tag

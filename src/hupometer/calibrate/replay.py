@@ -1,7 +1,8 @@
 """Rohdaten je Bild mitschreiben und die Zählung daraus nachspielen.
 
-Mitgeschrieben werden nur Zahlen: die Rahmen der bewegten Flächen oder, mit
-dem Erkennungsmodell, die Rahmen und Klassen der Fahrzeuge (Tag) bzw. der
+Mitgeschrieben werden nur Zahlen: die Rahmen der bewegten Flächen (mit
+``hybrid`` samt dem Typ, den das Modell ihnen gibt) oder, mit dem
+Erkennungsmodell, die Rahmen und Klassen der Fahrzeuge (Tag) bzw. der
 Lichtpunkte bei mehreren Helligkeitsschwellen (Nacht). Daraus lässt sich
 die Zählung mit anderen Einstellungen für Mindestfläche, Lichtschwelle,
 Gruppierung, Tracker und Zählfenster wiederholen, ohne die Bilder erneut
@@ -21,6 +22,7 @@ from ..events import VehicleEvent
 from ..video.counter import VehicleCounter
 from ..video.detector import Detection, MotionDetector, blobs
 from ..video.geometry import in_view
+from ..video.model import label_by_model
 from ..video.night import LightDetector, Spot, spots
 from ..video.tracker import Track
 from .labels import Count
@@ -79,7 +81,7 @@ class Recorder:
     def __init__(self, cfg: VideoConfig, levels: Sequence[int] = LIGHT_LEVELS):
         self.levels = sorted(set(levels) | {cfg.night.light_threshold})
         self.area_floor = cfg.detector.min_area_px * AREA_FLOOR
-        self.model = cfg.detector.method == "model"
+        self.method = cfg.detector.method
         self.frames: list[FrameData] = []
         self.size: Optional[tuple[int, int]] = None
 
@@ -88,12 +90,14 @@ class Recorder:
         assert pipe.counter is not None and pipe.last_t is not None
         frame = FrameData(pipe.last_t, pipe.counter.night_mode)
         mask = pipe.detector.last_mask
-        if not frame.night and self.model:
+        if not frame.night and self.method == "model":
             # die Rahmen, mit denen die Pipeline gezählt hat
             frame.blobs = list(detections)
         elif mask is not None and not pipe.detector.warming_up:
             if frame.night:
                 frame.spots = {lv: spots(image, mask, lv) for lv in self.levels}
+            elif self.method == "hybrid":
+                frame.blobs = label_by_model(blobs(mask, self.area_floor), pipe.model_detections)
             else:
                 frame.blobs = blobs(mask, self.area_floor)
         self.frames.append(frame)
@@ -135,7 +139,7 @@ def simulate(frames: Sequence[FrameData], cfg: VideoConfig, size: Optional[tuple
         if f.night:
             dets = lights.group(f.spots.get(cfg.night.light_threshold, []))
         elif d.method == "model":
-            dets = list(f.blobs)
+            dets = list(f.blobs)  # die Rahmen des Modells, ohne Mindestfläche
         else:
             dets = [b for b in f.blobs if b.area >= d.min_area_px and not (d.max_area_px and b.area > d.max_area_px)]
         counter.process(dets, [geometry.fully_visible(x, w, h) for x in dets], f.t)

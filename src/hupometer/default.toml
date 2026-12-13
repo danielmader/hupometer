@@ -104,6 +104,8 @@ polygon = []
 # "motion": Bewegungserkennung mit Hintergrundmodell (läuft auf dem Pi 2).
 # "model":  Erkennungsmodell [video.model] bei Tag, für Pi 4/5 oder PC; nachts
 #           zählen weiter die Lichter, dafür läuft das Hintergrundmodell mit.
+# "hybrid": Bewegung zählt, das Modell nennt den Typ eines bewegten Rahmens,
+#           den es auch sieht; sonst gilt video.classify. Für Pi 4/5 oder PC.
 method = "motion"
 # Hintergrundmodell (OpenCV MOG2)
 # Anzahl Bilder, aus denen der Hintergrund gelernt wird.
@@ -129,7 +131,7 @@ warmup_frames = 100
 
 [video.model]
 # Erkennungsmodell YOLOX-nano (Apache-2.0, ONNX) für video.detector.method =
-# "model". Datei holen und prüfen: hupometer model-download
+# "model" und "hybrid". Datei holen und prüfen: hupometer model-download
 path = "/var/lib/hupometer/yolox_nano.onnx"
 # Eingabegröße des Modells in Pixeln (YOLOX-nano: 416).
 input_size = 416
@@ -137,7 +139,8 @@ input_size = 416
 # Rahmen als dasselbe Objekt gelten.
 score_threshold = 0.3
 nms_threshold = 0.45
-# Klasse aus [video.classify] je erkanntem Typ; "" = nicht zählen.
+# Klasse aus [video.classify] je erkanntem Typ; "" = mit "model" nicht
+# zählen, mit "hybrid" Klasse nach Größe wie bei der Bewegungserkennung.
 car = "pkw"
 bus = "lkw_bus"
 truck = "lkw_bus"

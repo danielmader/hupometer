@@ -24,7 +24,7 @@ from typing import Any, Optional, Protocol
 
 import numpy as np
 
-from ..config import Config, ConfigError, ModelError
+from ..config import DETECTOR_METHODS, Config, ConfigError, ModelError, uses_model
 from ..events import VehicleEvent
 from ..video.detector import Detection
 from ..video.geometry import in_view
@@ -374,7 +374,7 @@ class CalibrationSession:
         rec = Recorder(cfg, self.recorder.levels)
         interval = self._frame_interval()
         # nur wenn die Variante zum Modell wechselt; ein konfiguriertes Modell lief live schon in diesem Takt
-        switches = changes.get("video.detector.method") == "model"
+        switches = uses_model(cfg.detector.method) and not uses_model(self.config.video.detector.method)
         probe = SpeedProbe(rec, interval) if switches and interval > 0 else None
         pipe = VideoPipeline(
             cfg, lambda _ev: None, threading.Event(), source=BufferSource(self.buffer), frame_hook=probe or rec
@@ -384,7 +384,8 @@ class CalibrationSession:
         if probe is not None and probe.slow:
             data.too_slow = True
             self.notes.append(
-                f"Erkennungsmodell zu langsam: {probe.seconds * 1000:.0f} ms je Bild bei Tag, die Aufnahme hatte "
+                f"Erkennungsmodell zu langsam ({DETECTOR_METHODS[cfg.detector.method]}): "
+                f"{probe.seconds * 1000:.0f} ms je Bild bei Tag, die Aufnahme hatte "
                 f"{interval * 1000:.0f} ms je Bild; nach {len(rec.frames)} Bildern abgebrochen."
             )
         return data
@@ -412,25 +413,25 @@ class CalibrationSession:
 
     def _runs(self) -> list[dict[str, Any]]:
         """Einstellungen der erneuten Auswertungen, zuerst die Kontrolle
-        (unverändert). Mit dem Erkennungsmodell wirkt das Hintergrundmodell
-        nur nachts; ohne Nachtbilder entfallen seine Varianten."""
+        (unverändert), dann die anderen Erkennungen. Mit dem Erkennungsmodell
+        allein wirkt das Hintergrundmodell nur nachts; ohne Nachtbilder
+        entfallen dann seine Varianten."""
         v = self.config.video
         runs: list[dict[str, Any]] = [{}]
-        if v.detector.method == "motion" or any(f.night for f in self.recorder.frames):
+        if v.detector.method != "model" or any(f.night for f in self.recorder.frames):
             runs += [
                 {"video.detector.var_threshold": round(v.detector.var_threshold * f, 1)} for f in VAR_THRESHOLD_FACTORS
             ]
-        if v.detector.method == "model":
-            runs.append({"video.detector.method": "motion"})
-            return runs
-        model = {"video.detector.method": "model"}
+        others = [{"video.detector.method": m} for m in DETECTOR_METHODS if m != v.detector.method]
+        if uses_model(v.detector.method):
+            return runs + others  # das Modell lief schon live
         try:
             # vorab laden: Scheitert erst die erneute Auswertung, entfielen alle
-            ModelDetector(with_changes(self.config, model).video.model, [])
-            runs.append(model)
+            ModelDetector(with_changes(self.config, {"video.detector.method": "model"}).video.model, [])
         except (ConfigError, ModelError) as e:
             self.notes.append(f"Erkennungsmodell nicht verglichen (für Pi 4/5 oder PC): {e}")
-        return runs
+            return runs
+        return runs + others
 
     def _frame_interval(self) -> float:
         """Mittlerer Abstand der aufgenommenen Bilder (Sekunden), 0 ohne Bilder."""

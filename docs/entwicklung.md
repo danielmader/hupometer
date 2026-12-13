@@ -128,7 +128,9 @@ hupometer/
 - **Neue Audioquelle** (z. B. sounddevice): Klasse von `AudioSource` ableiten.
 - **Andere Erkennung** (z. B. ein neuronales Netz auf einem Pi 5 mit
   AI-HAT): Vorbild ist `ModelDetector` in `video/model.py`, eingebunden in
-  `VideoPipeline.process_frame()` über `video.detector.method`. Tracker,
+  `VideoPipeline.process_frame()` über `video.detector.method`; den Namen
+  für Meldungen und die Vorschau trägt `DETECTOR_METHODS` in `config.py`
+  ein, `uses_model()` sagt, ob sie das Modell braucht. Tracker,
   Zählung, Tempo und Statistik bleiben unverändert, solange
   `Detection`-Objekte geliefert werden; `Detection.label` trägt eine Klasse
   aus `[video.classify]`.

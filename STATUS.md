@@ -10,7 +10,7 @@ Stand: 2026-12-13
 - README aufgeteilt: Überblick im README, Anleitungen in `docs/`.
 - Lizenz (MIT), CHANGELOG, CI (ruff, pytest mit aktuellen Versionen und mit
   den Bookworm-Versionen), `uv.lock`.
-- 235 Tests laufen am PC grün, mit Python 3.13 und mit Python 3.11,
+- 246 Tests laufen am PC grün, mit Python 3.13 und mit Python 3.11,
   numpy 1.24.0, OpenCV 4.6.0.
 - Auf GitHub als öffentliches Repo `danielmader/hupometer` (Daniel hat es am
   2026-12-12 veröffentlicht). Bis 0.2.0 Arbeit direkt auf `main`; seit
@@ -132,6 +132,12 @@ Stand: 2026-12-13
   der Unterkante; jetzt beides an der Unterkante (Daniel sah es am
   2026-12-13 im Preview). In einer Testszene mit zwei Spuren maß ein Auto
   auf der fernen Spur vorher 3,9 statt 4,5 m.
+- Dritte Erkennung `hybrid` (Bewegung zählt, Modell nennt den Typ) und
+  Umschalten der Erkennung in der Vorschau ohne Neustart, mit Zählungen je
+  Erkennung und Stunde (Daniel, 2026-12-13: Umschalter statt dreier
+  Erkennungen nebeneinander). Die Kalibrierung vergleicht alle drei. Nur
+  mit synthetischen Bildern und einem Ersatz für das Modell getestet; die
+  Seite der Vorschau nicht im Browser angesehen.
 
 ## Offen
 
@@ -156,11 +162,8 @@ Stand: 2026-12-13
 1. Daniel kalibriert bei Tag mit Eingaben (auch Fahrräder) und übernimmt
    Vorschlag und Klassengrenzen im Browser; der Bericht vergleicht dabei
    Bewegung und Modell.
-2. In Arbeit (Daniel, 2026-12-13: Umschalter ohne Neustart statt dreier
-   Erkennungen nebeneinander): in der Vorschau zwischen Bewegung, Modell
-   und „Bewegung zählt, Modell bestimmt den Typ“ umschalten, ohne
-   Neustart; die Zählungen je Erkennung werden getrennt mitgeschrieben.
-   Die Kalibrierung vergleicht die dritte Erkennung mit Zahlen gegen die
-   beiden anderen.
+2. Daniel probiert in der Vorschau die drei Erkennungen an seiner Straße
+   aus und kalibriert mit Eingaben, damit der Bericht sie mit Zahlen
+   vergleicht.
 3. Auf dem Pi installieren, `hupometer check` und `hupometer preview`
    ausführen, echte Bildrate messen.

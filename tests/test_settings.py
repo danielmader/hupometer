@@ -32,7 +32,7 @@ def test_every_default_value_is_a_field_with_its_comment_as_help():
     assert "Objektfläche" in fields["video.detector.min_area_px"].help
     # ohne eigenen Kommentar gilt der Kommentar der Zeile darüber
     assert fields["video.capture_height"].help == fields["video.capture_width"].help
-    assert fields["video.detector.method"].choices == ["motion", "model"]
+    assert fields["video.detector.method"].choices == ["motion", "model", "hybrid"]
     for dotted in fields:
         node = default
         for part in dotted.split("."):

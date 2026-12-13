@@ -148,7 +148,7 @@ def search_space(config: Config, datasets: Sequence[Dataset]) -> list[tuple[str,
     sich auf die mitgeschriebenen Daten auswirken."""
     v = config.video
     space: list[tuple[str, list[Any]]] = []
-    if v.detector.method == "motion" and any(d.has_day for d in datasets):
+    if v.detector.method != "model" and any(d.has_day for d in datasets):
         # kleinere Flächen hat mindestens eine Sitzung nicht mitgeschrieben
         floor = _area_floor(datasets)
         areas = _scaled(v.detector.min_area_px, (0.5, 0.75, 1.0, 1.5, 2.0))
@@ -233,8 +233,8 @@ def tune(config: Config, groups: Sequence[Sequence[Recording]]) -> TuneResult:
     """Sucht für jede Gruppe von Sitzungen die beste Einstellung und nimmt die
     beste insgesamt. Die erste Gruppe sind die Live-Daten (oder die
     Rohdatendateien); weitere Gruppen sind dieselben Sitzungen, erneut
-    ausgewertet mit anderem Hintergrundmodell oder der anderen Erkennung
-    (Bewegung oder Erkennungsmodell). Bei Gleichstand gewinnt die
+    ausgewertet mit anderem Hintergrundmodell oder einer anderen Erkennung
+    (``video.detector.method``). Bei Gleichstand gewinnt die
     erste Gruppe.
 
     Erneut ausgewertete Bilder sind JPEG-komprimiert und laufen ohne

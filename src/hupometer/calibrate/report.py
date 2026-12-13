@@ -6,13 +6,12 @@ from collections import Counter
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
+from ..config import DETECTOR_METHODS
 from ..tools.site_file import toml_value
 from .labels import CLASS_OF_KIND, KIND_NAMES, Label, Matching
 
 if TYPE_CHECKING:
     from .tune import Variant
-
-METHOD_NAMES = {"motion": "Bewegung", "model": "Modell"}
 
 
 def short(value: Any) -> str:
@@ -63,7 +62,7 @@ def variant_lines(variants: Sequence[Variant], origin: str) -> list[str]:
         "Variante gilt nur, wenn sie die unveränderte übertrifft):"
     ]
     for i, v in enumerate(variants):
-        name = METHOD_NAMES[v.config.video.detector.method]
+        name = DETECTOR_METHODS[v.config.video.detector.method]
         if "video.detector.var_threshold" in v.changes:
             name += f", var_threshold {short(v.changes['video.detector.var_threshold'])}"
         where = origin if i == 0 else "erneut ausgewertet, unverändert" if v.control else "erneut ausgewertet"

@@ -43,8 +43,13 @@ Alle wichtigen Änderungen an diesem Projekt. Format nach
   Standortdatei mit Erklärung; ändern, auf den Standard setzen, frühere
   Fassungen zurückholen (hupometer hebt vor jeder Änderung die bisherige
   auf) oder alles außer Ort, Kamera, Mikrofon, Datenbank und Modelldatei
-  zurücksetzen. Auch
-  die Erkennung (Bewegung oder Modell) lässt sich hier umschalten.
+  zurücksetzen. Auch die Erkennung lässt sich hier dauerhaft umschalten.
+- Dritte Erkennung `video.detector.method = "hybrid"`: Die Bewegung zählt,
+  das Erkennungsmodell nennt den Typ der bewegten Fahrzeuge. Die
+  Kalibrierung vergleicht alle drei Erkennungen mit den Eingaben.
+- Vorschau: Knöpfe schalten die Erkennung (Bewegung, Modell, Bewegung +
+  Modell) ohne Neustart um; eine Tabelle zeigt je Erkennung, was sie
+  gezählt hat, auch je Stunde.
 - Kalibrierung: Der Bericht im Browser übernimmt angehakte Änderungen in die
   Standortdatei, und die Klassengrenzen lassen sich an den Größen der
   eingegebenen Fahrzeuge ziehen. `calibrate --data` öffnet dieselbe Seite
