@@ -21,9 +21,12 @@ Eine dritte Erkennung verbindet beide: Mit `method = "hybrid"` zählt die
 Bewegungserkennung, und das Modell nennt nur den Typ. Ein bewegter Rahmen
 bekommt den Typ des Modellrahmens, der sich mit ihm deckt: Die
 Schnittfläche ist mindestens 30 % der Fläche, die beide zusammen bedecken,
-oder der Modellrahmen liegt zu mindestens 70 % im bewegten Rahmen (etwa
-wenn ein Schatten den bewegten Rahmen vergrößert). Ein Radfahrer vor einem
-parkenden Auto bekommt so nicht dessen Typ. Findet das
+oder der Modellrahmen liegt zu mindestens 70 % im bewegten Rahmen und ist
+mindestens ein Viertel so groß (etwa wenn ein Schatten den bewegten Rahmen
+vergrößert). Passen mehrere, zählt der mit der größten Überdeckung. Ein
+Radfahrer vor einem parkenden Auto bekommt so nicht dessen Typ, ein
+vorbeifahrender Lkw nicht den eines kleinen parkenden Autos in seinem
+Rahmen. Findet das
 Modell dort nichts, bestimmen die Größengrenzen in `[video.classify]` die
 Klasse. Ein parkendes Auto, das das Modell sieht, zählt nicht, denn es
 bewegt sich nicht.

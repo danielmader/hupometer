@@ -94,13 +94,27 @@ def test_a_small_motion_box_inside_a_large_model_box_keeps_no_type():
 
 def test_a_motion_box_with_a_long_shadow_keeps_the_type_of_the_vehicle_in_it():
     """Hartes Licht: der Schatten gehört zur bewegten Fläche, der Rahmen ist
-    doppelt so groß wie das Auto, das das Modell sieht."""
+    doppelt so breit und hoch wie das Auto, das das Modell sieht. Ein
+    Nachbarrahmen mit etwas Überdeckung nimmt ihm den Typ nicht."""
     from hupometer.video.detector import Detection
     from hupometer.video.model import label_by_model
 
     with_shadow = Detection(100, 100, 80, 40, 3200.0)
     car = Detection(105, 105, 40, 20, 800.0, "pkw")
+    neighbour = Detection(140, 90, 60, 40, 2400.0, "lkw_bus")
     assert label_by_model([with_shadow], [car])[0].label == "pkw"
+    assert label_by_model([with_shadow], [neighbour, car])[0].label == "pkw"
+
+
+def test_a_small_parked_vehicle_inside_a_passing_truck_gives_no_type():
+    """Das Modell übersieht den Lkw, sieht aber ein parkendes Auto, das ganz
+    in dessen bewegtem Rahmen liegt."""
+    from hupometer.video.detector import Detection
+    from hupometer.video.model import label_by_model
+
+    truck = Detection(50, 80, 200, 70, 14000.0)
+    parked = Detection(120, 110, 40, 20, 800.0, "pkw")
+    assert label_by_model([truck], [parked])[0].label == ""
 
 
 def test_hybrid_counts_what_moves_and_names_its_type(tmp_path, monkeypatch):

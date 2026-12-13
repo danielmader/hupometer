@@ -135,6 +135,9 @@ HYBRID_IOU = 0.3
 #: Ein Schatten bei tiefer Sonne macht den bewegten Rahmen viel größer als
 #: das Fahrzeug.
 HYBRID_INSIDE = 0.7
+#: ... und dabei mindestens diesen Anteil von dessen Fläche hat: Ein kleines
+#: parkendes Auto im Rahmen eines vorbeifahrenden Lkw nennt nicht dessen Typ.
+HYBRID_MIN_SHARE = 0.25
 
 
 def _intersection(a: Detection, b: Detection) -> float:
@@ -150,19 +153,24 @@ def _iou(a: Detection, b: Detection) -> float:
 
 
 def _same_vehicle(moving: Detection, found: Detection) -> bool:
-    inside = _intersection(moving, found) / (found.w * found.h) if found.w * found.h > 0 else 0.0
-    return _iou(moving, found) >= HYBRID_IOU or inside >= HYBRID_INSIDE
+    area = found.w * found.h
+    if area <= 0:
+        return False
+    inside = _intersection(moving, found) / area
+    share = area / (moving.w * moving.h) if moving.w * moving.h > 0 else 0.0
+    return _iou(moving, found) >= HYBRID_IOU or (inside >= HYBRID_INSIDE and share >= HYBRID_MIN_SHARE)
 
 
 def label_by_model(moving: list[Detection], found: list[Detection]) -> list[Detection]:
-    """Bewegte Rahmen mit dem Typ des Modellrahmens, der sich am besten mit
-    ihnen deckt (``HYBRID_IOU``, ``HYBRID_INSIDE``); ohne solchen bleiben sie
+    """Bewegte Rahmen mit dem Typ des Modellrahmens, der zum selben Fahrzeug
+    gehört (``HYBRID_IOU`` oder ``HYBRID_INSIDE`` mit ``HYBRID_MIN_SHARE``),
+    bei mehreren dem mit der größten Überdeckung; ohne solchen bleiben sie
     ohne Typ, dann gilt ``video.classify``. Lage und Fläche bleiben die der
     Bewegung."""
     named = []
     for d in moving:
-        best = max(found, key=lambda f: _iou(d, f), default=None)
-        named.append(replace(d, label=best.label) if best is not None and _same_vehicle(d, best) else d)
+        best = max((f for f in found if _same_vehicle(d, f)), key=lambda f: _iou(d, f), default=None)
+        named.append(replace(d, label=best.label) if best is not None else d)
     return named
 
 
