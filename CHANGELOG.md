@@ -6,36 +6,10 @@ Alle wichtigen Änderungen an diesem Projekt. Format nach
 
 ## [Unreleased]
 
-### Behoben
+## [0.3.0] - 2026-12-13
 
-- Kalibrierung: Die grobe Tempo-Kalibrierung legt das Raster dorthin, wo
-  die Autos die Straße berühren, nicht auf Höhe der Karosserie. Vorher
-  stimmte der Maßstab nur in der Mitte der markierten Autos, auf der nahen
-  und der fernen Spur nicht.
-- Kalibrierung: Klassengrenzen misst hupometer mit den bisherigen
-  Einstellungen. Erhöhte der Vorschlag `min_area_px`, fielen kleine
-  Fahrzeuge heraus, und es gab keinen Klassenvorschlag. Verliert der
-  Vorschlag einen Typ zum großen Teil, warnt der Bericht.
-- Ein laufendes Programm liest `default.toml` nicht mehr neu. Wurde sie
-  während einer Kalibrierung aktualisiert, scheiterten Abstimmung,
-  Tempo- und Klassenvorschlag an „Unbekannter Schlüssel“.
-- Eingaben aus der Lernphase am Anfang einer Kalibrierung (im Abspieler
-  möglich) zählen nicht mehr als verpasste Fahrzeuge.
-- `preview` und `calibrate` melden einen belegten Port mit einem kurzen
-  Hinweis statt eines Tracebacks.
-- `preview` und `calibrate` drucken keinen Traceback mehr, wenn der Browser
-  eine Anfrage abbricht, etwa beim Neuladen der Seite während der
-  Auswertung (`BrokenPipeError`).
-- Git übergeht die Ergebnisse von `calibrate` (`kalibrierung-…`), wenn sie
-  im Repo-Ordner landen; ihre Rohdaten enthalten Wege von Personen.
-- Der Knopf „Als Zähllinie“ der Vorschau behält die Fahrtrichtung der
-  Richtungsnamen bei. Wurde die Linie andersherum geklickt, dreht er die
-  Punkte um; vorher standen die Namen danach am falschen Pfeil.
-- `hupometer check` rechnet bei um 90° oder 270° gedrehter Kamera mit dem
-  hochkant liegenden Bild (Pixel pro Meter an der Zähllinie).
-- `docs/installation.md`: Auch der Ordner `/etc/hupometer` gehört während
-  der Einrichtung dem eigenen Benutzer. Sonst scheitern die Knöpfe der
-  Vorschau, die die Standortdatei über eine Kopie im selben Ordner ersetzen.
+Erkennung mit Modell (YOLOX-nano) und Hybrid für Pi 4/5 und PC, Umschalten
+in der Vorschau, Einstellungen im Browser.
 
 ### Hinzugefügt
 
@@ -85,6 +59,37 @@ Alle wichtigen Änderungen an diesem Projekt. Format nach
   (`docs/bilder/tempo-punkte.svg`): welche vier Punkte, Reihenfolge der
   Klicks und der `world_points`, Maße schätzen an Teilen, die sich
   wiederholen, und warum nur die Länge entlang der Straße das Tempo ändert.
+
+### Behoben
+
+- Kalibrierung: Die grobe Tempo-Kalibrierung legt das Raster dorthin, wo
+  die Autos die Straße berühren, nicht auf Höhe der Karosserie. Vorher
+  stimmte der Maßstab nur in der Mitte der markierten Autos, auf der nahen
+  und der fernen Spur nicht.
+- Kalibrierung: Klassengrenzen misst hupometer mit den bisherigen
+  Einstellungen. Erhöhte der Vorschlag `min_area_px`, fielen kleine
+  Fahrzeuge heraus, und es gab keinen Klassenvorschlag. Verliert der
+  Vorschlag einen Typ zum großen Teil, warnt der Bericht.
+- Ein laufendes Programm liest `default.toml` nicht mehr neu. Wurde sie
+  während einer Kalibrierung aktualisiert, scheiterten Abstimmung,
+  Tempo- und Klassenvorschlag an „Unbekannter Schlüssel“.
+- Eingaben aus der Lernphase am Anfang einer Kalibrierung (im Abspieler
+  möglich) zählen nicht mehr als verpasste Fahrzeuge.
+- `preview` und `calibrate` melden einen belegten Port mit einem kurzen
+  Hinweis statt eines Tracebacks.
+- `preview` und `calibrate` drucken keinen Traceback mehr, wenn der Browser
+  eine Anfrage abbricht, etwa beim Neuladen der Seite während der
+  Auswertung (`BrokenPipeError`).
+- Git übergeht die Ergebnisse von `calibrate` (`kalibrierung-…`), wenn sie
+  im Repo-Ordner landen; ihre Rohdaten enthalten Wege von Personen.
+- Der Knopf „Als Zähllinie“ der Vorschau behält die Fahrtrichtung der
+  Richtungsnamen bei. Wurde die Linie andersherum geklickt, dreht er die
+  Punkte um; vorher standen die Namen danach am falschen Pfeil.
+- `hupometer check` rechnet bei um 90° oder 270° gedrehter Kamera mit dem
+  hochkant liegenden Bild (Pixel pro Meter an der Zähllinie).
+- `docs/installation.md`: Auch der Ordner `/etc/hupometer` gehört während
+  der Einrichtung dem eigenen Benutzer. Sonst scheitern die Knöpfe der
+  Vorschau, die die Standortdatei über eine Kopie im selben Ordner ersetzen.
 
 ## [0.2.0] - 2026-12-12
 
@@ -157,5 +162,6 @@ Erster Entwurf, nicht veröffentlicht.
 - Standortdatei getrennt von den Standardwerten in `default.toml`.
 - systemd-Dienst ohne Netzwerkzugriff.
 
-[Unreleased]: https://github.com/danielmader/hupometer/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/danielmader/hupometer/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/danielmader/hupometer/releases/tag/v0.3.0
 [0.2.0]: https://github.com/danielmader/hupometer/releases/tag/v0.2.0

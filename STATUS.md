@@ -14,7 +14,10 @@ Stand: 2026-12-13
   numpy 1.24.0, OpenCV 4.6.0.
 - Auf GitHub als öffentliches Repo `danielmader/hupometer` (Daniel hat es am
   2026-12-12 veröffentlicht). Bis 0.2.0 Arbeit direkt auf `main`; seit
-  dem Erkennungsmodell auf dem Zweig `testing` (Daniel, 2026-12-12). Version 0.2.0 mit Tag `v0.2.0` und Release.
+  dem Erkennungsmodell auf dem Zweig `testing` (Daniel, 2026-12-12).
+  Releases mit Tag und GitHub-Release: 0.2.0 (2026-12-12), 0.3.0
+  (2026-12-13, nach PR #1). PR #1 wurde per Squash gemergt; `testing`
+  wurde danach auf `main` zurückgesetzt (Daniel, 2026-12-13).
   Regelsätze für `main` (2026-12-12): kein Force-Push, kein Löschen, für
   alle; Pull Request mit grüner CI (`lint`, `test`, `test-oldest`) und
   lineare Historie, Admins dürfen direkt pushen.
