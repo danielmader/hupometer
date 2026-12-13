@@ -121,6 +121,13 @@ Stand: 2026-12-12
 - Nachtmodus nicht geprüft bei Regen (Spiegelungen auf nasser Fahrbahn) und
   in der Dämmerung (Umschaltschwellen `enter_below`/`leave_above` sind
   geschätzt, nicht an einer Aufnahme über den Sonnenuntergang gemessen).
+- Klassen bei Tag am Fenster (Auswertung der Kalibrierung vom 2026-12-12
+  15:25 mit `--data`, 2026-12-13): Die Standardgrenze `zweirad` bis 1500 px
+  passt nicht. Autos haben im Median 976 px (Q1 563, Q3 1282), Fahrräder
+  194–242 px, daher erscheinen die meisten Autos als `zweirad`. Der Vorschlag
+  `min_area_px = 300` entfernt die Fahrräder ganz, und ohne sie gibt es keinen
+  Klassenvorschlag. Von 18 markierten Fahrrädern zählte hupometer schon mit
+  150 px nur 3.
 
 ## Nächste Schritte
 
