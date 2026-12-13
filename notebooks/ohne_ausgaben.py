@@ -3,10 +3,7 @@
 Ausgaben können Kamerabilder enthalten. Mit dem Filter kommt ein Notebook ohne
 sie in jeden Commit, auch wenn VS Code sie in der Datei gespeichert hat; die
 Datei selbst bleibt, wie sie ist. `.gitattributes` wählt die Notebooks aus.
-Einrichten einmal je Klon, im Ordner des Repos:
-
-    git config filter.ohne-ausgaben.clean "python3 notebooks/ohne_ausgaben.py"
-    git config filter.ohne-ausgaben.required true
+Einrichten einmal je Klon: `docs/entwicklung.md`, „Arbeiten am PC“.
 """
 
 import json

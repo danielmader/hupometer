@@ -29,8 +29,13 @@ Einmal je Klon einrichten:
 
 ```bash
 git config filter.ohne-ausgaben.clean "python3 notebooks/ohne_ausgaben.py"
+git config filter.ohne-ausgaben.smudge cat
 git config filter.ohne-ausgaben.required true
 ```
+
+Die Zeile mit `smudge` ist nötig: Mit `required` bricht `git checkout` sonst
+bei jedem Notebook mit „smudge-Filter fehlgeschlagen“ ab. `cat` schreibt das
+Notebook unverändert in den Ordner.
 
 Ohne Filter vor jedem Commit in VS Code *Clear All Outputs*.
 `tests/test_notebooks.py` lehnt ein Notebook mit Ausgaben ab.

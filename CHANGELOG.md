@@ -6,6 +6,12 @@ Alle wichtigen Änderungen an diesem Projekt. Format nach
 
 ## [Unreleased]
 
+### Behoben
+
+- `docs/entwicklung.md`: Die Einrichtung des Notebook-Filters nennt jetzt
+  auch `filter.ohne-ausgaben.smudge`. Ohne sie brach `git checkout` bei
+  Notebooks ab.
+
 ## [0.3.0] - 2026-12-13
 
 Erkennung mit Modell (YOLOX-nano) und Hybrid für Pi 4/5 und PC, Umschalten
