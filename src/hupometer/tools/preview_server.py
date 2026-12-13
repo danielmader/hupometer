@@ -320,6 +320,9 @@ class Preview:
         self.cfg: Optional[Config] = None
         self.pipe: Optional[VideoPipeline] = None
         self._chosen: Optional[str] = None  # Erkennung, auf die die Seite umgeschaltet hat
+        # Umschalten (Thread der Seite) und Neustart der Pipeline greifen auf
+        # pipe und _chosen zu; das Laden des Modells beim Umschalten dauert
+        self._switching = threading.Lock()
         self._last_frame_time = 0.0
 
     def _apply(self, kind: str, points: list[list[float]]) -> str:
@@ -342,11 +345,12 @@ class Preview:
         return {"active": pipe.method, "methods": rows}
 
     def _switch(self, method: str) -> str:
-        pipe = self.pipe
-        if pipe is None:
-            raise ValueError("Die Vorschau startet noch")
-        pipe.set_method(method)
-        self._chosen = method
+        with self._switching:
+            pipe = self.pipe
+            if pipe is None:
+                raise ValueError("Die Vorschau startet noch")
+            pipe.set_method(method)
+            self._chosen = method
         name = DETECTOR_METHODS[method]
         log.info("Erkennung umgeschaltet: %s (nur in der Vorschau)", name)
         return f"Erkennung: {name}. Gilt nur in der Vorschau; dauerhaft unter Einstellungen → video.detector.method."
@@ -453,16 +457,19 @@ class Preview:
                     self.stop.wait(MODEL_RETRY_S)
                     continue
                 model_error = ""
-                self._take_chosen_method(pipe)
-                self.pipe = pipe
+                with self._switching:
+                    self._take_chosen_method(pipe)
+                    self.pipe = pipe
                 th = threading.Thread(target=pipe.run, name="video", daemon=True)
                 th.start()
                 changed = self._wait_for_change(mtime, pipe)
-                self.pipe = None
+                with self._switching:
+                    self.pipe = None
+                    if changed:
+                        self._forget_chosen_method()
                 pipe_stop.set()
                 th.join(timeout=10)
                 if changed:
-                    self._forget_chosen_method()
                     log.info("Konfiguration geändert – lade neu.")
                 elif pipe.finished.is_set() and self.video_file and not self.stop.is_set():
                     log.info("Videodatei zu Ende – starte von vorn.")

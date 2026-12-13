@@ -92,6 +92,17 @@ def test_a_small_motion_box_inside_a_large_model_box_keeps_no_type():
     assert label_by_model([cyclist], [parked])[0].label == ""
 
 
+def test_a_motion_box_with_a_long_shadow_keeps_the_type_of_the_vehicle_in_it():
+    """Hartes Licht: der Schatten gehört zur bewegten Fläche, der Rahmen ist
+    doppelt so groß wie das Auto, das das Modell sieht."""
+    from hupometer.video.detector import Detection
+    from hupometer.video.model import label_by_model
+
+    with_shadow = Detection(100, 100, 80, 40, 3200.0)
+    car = Detection(105, 105, 40, 20, 800.0, "pkw")
+    assert label_by_model([with_shadow], [car])[0].label == "pkw"
+
+
 def test_hybrid_counts_what_moves_and_names_its_type(tmp_path, monkeypatch):
     pipe, events = pipeline(hybrid_config(tmp_path), monkeypatch, FollowingNet())
     for frame in frames_with_a_dark_car():

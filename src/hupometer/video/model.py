@@ -131,24 +131,38 @@ class ModelDetector:
 #: Rahmen: Ein Radfahrer vor einem parkenden Auto liegt ganz in dessen
 #: Rahmen, ist aber kein Auto.
 HYBRID_IOU = 0.3
+#: ... oder wenn der Modellrahmen zu diesem Anteil im bewegten Rahmen liegt:
+#: Ein Schatten bei tiefer Sonne macht den bewegten Rahmen viel größer als
+#: das Fahrzeug.
+HYBRID_INSIDE = 0.7
+
+
+def _intersection(a: Detection, b: Detection) -> float:
+    w = min(a.x + a.w, b.x + b.w) - max(a.x, b.x)
+    h = min(a.y + a.h, b.y + b.h) - max(a.y, b.y)
+    return max(w, 0) * max(h, 0)
 
 
 def _iou(a: Detection, b: Detection) -> float:
-    w = min(a.x + a.w, b.x + b.w) - max(a.x, b.x)
-    h = min(a.y + a.h, b.y + b.h) - max(a.y, b.y)
-    inter = max(w, 0) * max(h, 0)
+    inter = _intersection(a, b)
     union = a.w * a.h + b.w * b.h - inter
     return inter / union if union > 0 else 0.0
 
 
+def _same_vehicle(moving: Detection, found: Detection) -> bool:
+    inside = _intersection(moving, found) / (found.w * found.h) if found.w * found.h > 0 else 0.0
+    return _iou(moving, found) >= HYBRID_IOU or inside >= HYBRID_INSIDE
+
+
 def label_by_model(moving: list[Detection], found: list[Detection]) -> list[Detection]:
     """Bewegte Rahmen mit dem Typ des Modellrahmens, der sich am besten mit
-    ihnen deckt (``HYBRID_IOU``); ohne solchen bleiben sie ohne Typ, dann
-    gilt ``video.classify``. Lage und Fläche bleiben die der Bewegung."""
+    ihnen deckt (``HYBRID_IOU``, ``HYBRID_INSIDE``); ohne solchen bleiben sie
+    ohne Typ, dann gilt ``video.classify``. Lage und Fläche bleiben die der
+    Bewegung."""
     named = []
     for d in moving:
         best = max(found, key=lambda f: _iou(d, f), default=None)
-        named.append(replace(d, label=best.label) if best is not None and _iou(d, best) >= HYBRID_IOU else d)
+        named.append(replace(d, label=best.label) if best is not None and _same_vehicle(d, best) else d)
     return named
 
 
