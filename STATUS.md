@@ -10,7 +10,7 @@ Stand: 2026-12-13
 - README aufgeteilt: Überblick im README, Anleitungen in `docs/`.
 - Lizenz (MIT), CHANGELOG, CI (ruff, pytest mit aktuellen Versionen und mit
   den Bookworm-Versionen), `uv.lock`.
-- 234 Tests laufen am PC grün, mit Python 3.13 und mit Python 3.11,
+- 235 Tests laufen am PC grün, mit Python 3.13 und mit Python 3.11,
   numpy 1.24.0, OpenCV 4.6.0.
 - Auf GitHub als öffentliches Repo `danielmader/hupometer` (Daniel hat es am
   2026-12-12 veröffentlicht). Bis 0.2.0 Arbeit direkt auf `main`; seit
@@ -103,7 +103,8 @@ Stand: 2026-12-13
   Änderungen und Klassengrenzen, die man an den Größen der eingegebenen
   Fahrzeuge zieht; `calibrate --data` öffnet dieselbe Seite. Klassengrenzen
   misst hupometer jetzt mit den bisherigen Einstellungen. An der Sitzung vom
-  2026-12-12 15:25 (`--data`): Vorschlag `zweirad` bis 1,9 m, `pkw` bis
+  2026-12-12 15:25 (`--data`; Daniel, 2026-12-13: die Kamera steht seitdem
+  vermutlich anders, die Daten passen nicht mehr zur jetzigen Ansicht): Vorschlag `zweirad` bis 1,9 m, `pkw` bis
   8,9 m, Typ richtig bei 78 von 80 Fahrzeugen (mit den bisherigen Grenzen 18);
   die Warnung nennt Fahrräder 1 statt 3. Seiten mit Firefox headless
   angesehen; Ziehen der Grenzen und Klicks nicht automatisch geprüft.
@@ -126,6 +127,12 @@ Stand: 2026-12-13
 - 15-Minuten-Auswertung als Video: `TrafficCounting/aufnahmen/auswertung-2026-12-11-2028.mp4`
   (Werkzeug außerhalb des Repos; 53 Zählungen, Stichprobe stimmig).
 
+- Grobe Tempo-Kalibrierung (ohne vermessene Punkte): Das Raster lag auf
+  Höhe der Karosserie (Mitte der Rahmen), gemessen wurde die Länge aber an
+  der Unterkante; jetzt beides an der Unterkante (Daniel sah es am
+  2026-12-13 im Preview). In einer Testszene mit zwei Spuren maß ein Auto
+  auf der fernen Spur vorher 3,9 statt 4,5 m.
+
 ## Offen
 
 - Das Erkennungsmodell ist nie an einer echten Straße gelaufen und auf
@@ -139,7 +146,7 @@ Stand: 2026-12-13
   in der Dämmerung (Umschaltschwellen `enter_below`/`leave_above` sind
   geschätzt, nicht an einer Aufnahme über den Sonnenuntergang gemessen).
 - Fahrräder am Fenster: Von 18 markierten Fahrrädern der Kalibrierung vom
-  2026-12-12 15:25 zählte hupometer mit `min_area_px = 150` nur 3 (194–242 px
+  2026-12-12 15:25 (alte Kameraansicht) zählte hupometer mit `min_area_px = 150` nur 3 (194–242 px
   Fläche), mit dem Vorschlag 300 nur 1. Ursache nicht untersucht.
 - Bild in `docs/kalibrierung.md` (`docs/bilder/kalibrierung-bericht.png`)
   zeigt den Bericht ohne Übernehmen und Klassengrenzen.
@@ -149,9 +156,11 @@ Stand: 2026-12-13
 1. Daniel kalibriert bei Tag mit Eingaben (auch Fahrräder) und übernimmt
    Vorschlag und Klassengrenzen im Browser; der Bericht vergleicht dabei
    Bewegung und Modell.
-2. Danach (Entscheidung Claude auf Daniels Bitte, 2026-12-13): eine dritte
-   Erkennung „Bewegung zählt, Modell bestimmt den Typ“, die die Kalibrierung
-   mit Zahlen gegen die beiden anderen vergleicht, und ein Vergleich beider
-   Erkennungen nebeneinander in der Vorschau am PC.
+2. In Arbeit (Daniel, 2026-12-13: Umschalter ohne Neustart statt dreier
+   Erkennungen nebeneinander): in der Vorschau zwischen Bewegung, Modell
+   und „Bewegung zählt, Modell bestimmt den Typ“ umschalten, ohne
+   Neustart; die Zählungen je Erkennung werden getrennt mitgeschrieben.
+   Die Kalibrierung vergleicht die dritte Erkennung mit Zahlen gegen die
+   beiden anderen.
 3. Auf dem Pi installieren, `hupometer check` und `hupometer preview`
    ausführen, echte Bildrate messen.

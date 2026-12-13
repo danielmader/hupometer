@@ -431,6 +431,46 @@ def test_rough_scale_on_a_tilted_road_measures_cars_alike_everywhere():
             assert length == pytest.approx(CAR_LENGTH_M, rel=0.1), (slope, x, length)
 
 
+def test_rough_scale_lies_where_the_cars_touch_the_road():
+    """Gemessen wird die Länge an der Unterkante der Rahmen; dort muss auch der
+    Maßstab liegen, nicht auf Höhe der Karosserie (Mitte der Rahmen)."""
+    import numpy as np
+
+    from hupometer.calibrate.labels import Count, Label, Matching, Pair
+    from hupometer.calibrate.scale import CAR_LENGTH_M, suggest_speed
+    from hupometer.config import load_config
+    from hupometer.video.detector import Detection
+    from hupometer.video.geometry import GroundPlane, to_pixels
+    from hupometer.video.tracker import Observation, Track
+
+    config = load_config()
+    d = config.video.detector
+    pad = d.dilate_iterations * (d.morph_kernel // 2)  # die Maske ist je Seite so viel größer
+    lanes = {120: 10.0, 170: 15.0}  # Bodenhöhe im Bild (px) -> px je Meter
+    pairs = []
+    for i in range(8):
+        ground_y, px_per_m = list(lanes.items())[i % 2]
+        length = round(CAR_LENGTH_M * px_per_m)
+        height = round(0.6 * length)  # ein Auto ist im Bild auch hoch
+        obs = [
+            Observation(i + k / 10, Detection(40 + 20 * k, ground_y - height, length + 2 * pad, height, 1.0), True)
+            for k in range(10)
+        ]
+        tr = Track(id=i + 1, observations=obs)
+        pairs.append(Pair(Label(i + 0.5, 0, "auto"), Count(i + 0.5, 0, track=tr)))
+    sp = suggest_speed(config, Matching(pairs=pairs), (320, 240))
+    assert sp is not None
+    ground = GroundPlane(
+        to_pixels(sp.changes["video.speed.image_points"], 320, 240),
+        np.array(sp.changes["video.speed.world_points"]),
+        [1, 0],
+    )
+    for ground_y, px_per_m in lanes.items():
+        half = CAR_LENGTH_M * px_per_m / 2
+        measured = ground.extent_along_axis(np.array([[160 - half, ground_y]]), np.array([[160 + half, ground_y]]))[0]
+        assert measured == pytest.approx(CAR_LENGTH_M, rel=0.05), (ground_y, measured)
+
+
 def test_two_tracks_counted_in_the_same_frame_keep_their_own_track():
     from hupometer.calibrate.replay import _Counter
     from hupometer.config import load_config

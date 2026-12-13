@@ -47,7 +47,7 @@ class Suggestion:
 
 @dataclass(frozen=True)
 class _CarSample:
-    x: float  # Schwerpunkt an der Zähllinie (px)
+    x: float  # Aufstandspunkt an der Zähllinie (px): dort misst ``length``
     y: float
     length: float  # m mit Kalibrierung, sonst px
     reference: float  # angenommene Länge (m)
@@ -70,10 +70,12 @@ def _sample(pair: Pair, ground: Optional[GroundPlane], pad: float) -> Optional[_
     # Nachts sind vorn und hinten nur zeitweise gleichzeitig sichtbar: die
     # größte Ausdehnung zählt, nicht die typische.
     length = float(np.percentile(lengths, 90) if pair.count.night else np.median(lengths))
+    # Höhe im Bild von der Unterkante wie die Länge, nicht von der Mitte des
+    # Rahmens: sonst läge der Maßstab auf Höhe der Karosserie
     at_line = min(tr.observations, key=lambda o: abs(o.t - pair.count.t))
-    x, y = at_line.det.centroid
-    cents = np.array([o.det.centroid for o in tr.observations])
-    slope = float(np.polyfit(cents[:, 0], cents[:, 1], 1)[0]) if np.ptp(cents[:, 0]) > 5 else 0.0
+    x, y = at_line.det.ground_point
+    feet = np.array([o.det.ground_point for o in tr.observations])
+    slope = float(np.polyfit(feet[:, 0], feet[:, 1], 1)[0]) if np.ptp(feet[:, 0]) > 5 else 0.0
     reference = CAR_LIGHTS_M if pair.count.night else CAR_LENGTH_M
     return _CarSample(float(x), float(y), length, reference, slope)
 

@@ -8,6 +8,10 @@ Alle wichtigen Änderungen an diesem Projekt. Format nach
 
 ### Behoben
 
+- Kalibrierung: Die grobe Tempo-Kalibrierung legt das Raster dorthin, wo
+  die Autos die Straße berühren, nicht auf Höhe der Karosserie. Vorher
+  stimmte der Maßstab nur in der Mitte der markierten Autos, auf der nahen
+  und der fernen Spur nicht.
 - Kalibrierung: Klassengrenzen misst hupometer mit den bisherigen
   Einstellungen. Erhöhte der Vorschlag `min_area_px`, fielen kleine
   Fahrzeuge heraus, und es gab keinen Klassenvorschlag. Verliert der

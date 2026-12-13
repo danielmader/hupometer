@@ -196,11 +196,15 @@ deren Lage auf der Straße du kennst.
    (z. B. 10–20 m) und die zwei gegenüberliegenden Punkte am fernen Rand.
    Gut geeignet sind Kreidemarken, Fugen, Leitpfosten-Füße oder
    Fahrbahnmarkierungen. Messen mit Maßband oder Messrad. Die Fahrbahnbreite
-   misst du ebenfalls. Je größer das Rechteck, desto genauer.
+   misst du ebenfalls. Je größer das Rechteck, desto genauer. Die Punkte
+   dürfen auch neben der Fahrbahn liegen, etwa die Ecken von Parkbuchten,
+   wenn sie auf derselben ebenen Fläche liegen wie die Fahrbahn.
 2. **Weltkoordinaten** in Metern eintragen: X entlang der Fahrbahn, Y quer.
 3. **Bildpunkte** in der Vorschau per Standbild anklicken, **in derselben
    Reihenfolge** wie die Weltpunkte.
-4. Eintragen und `enabled = true` setzen:
+4. Eintragen und `enabled = true` setzen. Die Bildpunkte schreibt der Knopf
+   **Als Tempo-Punkte**, `world_points` und `enabled` das Feld
+   „Einstellungen“ (Abschnitt „Tempo“); in der Standortdatei sieht das so aus:
 
    ```toml
    [video.speed]
