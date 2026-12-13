@@ -17,6 +17,8 @@ config/*.toml
 *.mkv
 # Ergebnisse von hupometer calibrate (Rohdaten enthalten Wege von Personen)
 kalibrierung-[0-9]*
+# Frühere Fassungen der Standortdatei (Einstellungen im Browser)
+.*.verlauf/
 
 # Lokale Claude-Code-Einstellungen
 .claude/settings.local.json

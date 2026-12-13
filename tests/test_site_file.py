@@ -170,3 +170,379 @@ def test_writing_keeps_windows_line_endings(tmp_path):
     apply_points(site, "line", [[0.5, 0.2], [0.5, 0.9]])
     raw = site.read_bytes()
     assert raw.count(b"\r\n") == raw.count(b"\n")
+
+
+# ------------------------------------------------------ mehrere Werte, Verlauf
+
+
+def test_remove_value_drops_a_key_over_several_lines_and_keeps_the_rest():
+    from hupometer.tools.site_file import remove_value
+
+    out = remove_value(SITE, "video.roi", "polygon")
+    assert "polygon" not in out and "[1.0, 0.4]" not in out
+    assert "[video.roi]\n# geklickt\n" in out and 'name = "Test"   # Kommentar bleibt' in out
+    assert remove_value(SITE, "video.speed", "enabled") == SITE  # fehlt schon
+
+
+def test_write_values_checks_only_the_result_of_all_changes(tmp_path):
+    from hupometer.tools.site_file import write_values
+
+    site = tmp_path / "standort.toml"
+    site.write_text(SITE, "utf-8")
+    # einzeln wäre "enabled = true" ohne Punkte ungültig
+    write_values(
+        site,
+        {
+            "video.speed.enabled": True,
+            "video.speed.image_points": [[0.1, 0.5], [0.9, 0.5], [0.9, 0.9], [0.1, 0.9]],
+            "video.speed.world_points": [[0.0, 0.0], [20.0, 0.0], [20.0, 3.0], [0.0, 3.0]],
+            "video.roi.polygon": None,  # zurück auf den Standard
+        },
+        "Tempo",
+    )
+    cfg = load_config(site)
+    assert cfg.video.speed.enabled and cfg.video.roi.polygon == []
+    assert "# Mein Standort" in site.read_text("utf-8")
+
+
+def test_every_write_keeps_the_previous_version_and_restores_it(tmp_path):
+    from hupometer.tools.site_file import history, restore, write_value
+
+    site = tmp_path / "standort.toml"
+    site.write_text(SITE, "utf-8")
+    write_value(site, "video.detector", "min_area_px", 300, "Mindestfläche")
+    changed = site.read_text("utf-8")
+    versions = history(site)
+    assert [v.note for v in versions] == ["Mindestfläche"]
+    message = restore(site, versions[0].id)
+    assert site.read_text("utf-8") == SITE
+    assert "wiederhergestellt" in message
+    # auch das Wiederherstellen lässt sich zurücknehmen
+    newest = history(site)[0]
+    assert "Wiederherstellung" in newest.note
+    restore(site, newest.id)
+    assert site.read_text("utf-8") == changed
+
+
+def test_a_refused_write_changes_nothing_and_keeps_no_version(tmp_path):
+    from hupometer.tools.site_file import history, write_values
+
+    site = tmp_path / "standort.toml"
+    site.write_text(SITE, "utf-8")
+    with pytest.raises(ConfigError):
+        write_values(site, {"video.roi.polygon": [[0.1, 0.2]]}, "kaputt")
+    assert site.read_text("utf-8") == SITE
+    assert history(site) == []
+
+
+def test_history_keeps_the_newest_versions_only(tmp_path):
+    from hupometer.tools import site_file
+
+    site = tmp_path / "standort.toml"
+    site.write_text(SITE, "utf-8")
+    for area in range(site_file.MAX_VERSIONS + 3):
+        site_file.write_value(site, "video.detector", "min_area_px", 100 + area, f"Fläche {area}")
+    versions = site_file.history(site)
+    assert len(versions) == site_file.MAX_VERSIONS
+    assert versions[0].note == f"Fläche {site_file.MAX_VERSIONS + 2}"
+    stored = list(site_file.history_dir(site).glob("*.toml"))
+    assert len(stored) == site_file.MAX_VERSIONS
+
+
+def test_reset_keeps_camera_microphone_and_database(tmp_path):
+    from hupometer.tools.site_file import history, reset
+
+    site = tmp_path / "standort.toml"
+    site.write_text(
+        SITE
+        + '[video]\nsource = "/dev/video2"\ncapture_fps = 10\nrotate = 180\n'
+        + '[video.detector]\nmin_area_px = 300\n[audio]\ndevice = "plughw:1,0"\n'
+        + '[storage]\ndatabase = "/tmp/x.sqlite"\ninterval_minutes = 5\n',
+        "utf-8",
+    )
+    reset(site)
+    cfg = load_config(site)
+    default = load_config()
+    assert cfg.video.source == "/dev/video2" and cfg.video.capture_fps == 10
+    assert cfg.audio.device == "plughw:1,0" and cfg.storage.database == "/tmp/x.sqlite"
+    assert cfg.site.name == "Test"
+    assert cfg.video.detector.min_area_px == default.video.detector.min_area_px
+    assert cfg.video.roi.polygon == []
+    assert history(site)[0].note == "Alles zurückgesetzt"
+
+
+def test_a_key_written_in_another_form_is_refused_not_reported_as_changed(tmp_path):
+    """``remove_value`` und ``set_value`` kennen nur ``[abschnitt] schlüssel = …``."""
+    from hupometer.tools.site_file import write_values
+
+    site = tmp_path / "standort.toml"
+    dotted = SITE + "\n[video]\nspeed.min_track_length_m = 5.0\n"
+    site.write_text(dotted, "utf-8")
+    with pytest.raises(ValueError, match="im Editor"):
+        write_values(site, {"video.speed.min_track_length_m": None}, "Standard")
+    assert site.read_text("utf-8") == dotted
+    # ein Abschnittskopf in einer mehrzeiligen Zeichenkette ist kein Abschnitt
+    tricky = '[site]\nname = """Test\n[video]\nrotate = 90\n"""\n'
+    site.write_text(tricky, "utf-8")
+    with pytest.raises(ValueError, match="im Editor"):
+        write_values(site, {"video.rotate": 180}, "Drehung")
+    assert site.read_text("utf-8") == tricky
+
+
+def test_history_belongs_to_the_owner_of_the_site_file(tmp_path, monkeypatch):
+    """Mit sudo angelegt, darf der Verlauf spätere Änderungen ohne sudo nicht sperren."""
+    from hupometer.tools import site_file
+
+    site = tmp_path / "standort.toml"
+    site.write_text(SITE, "utf-8")
+    owned = []
+    monkeypatch.setattr(site_file.os, "chown", lambda p, uid, gid: owned.append(str(p)))
+    site_file.write_value(site, "video.detector", "min_area_px", 300, "Fläche")
+    folder = site_file.history_dir(site)
+    assert str(folder) in owned
+    assert str(folder / ".verlauf.json.neu") in owned  # wird zu verlauf.json
+    assert any(p.endswith(".toml") and str(folder) in p for p in owned)
+
+
+def test_reset_keeps_how_the_camera_is_mounted_and_the_interval(tmp_path):
+    from hupometer.tools.site_file import reset
+
+    site = tmp_path / "standort.toml"
+    site.write_text(
+        SITE + "[video]\nrotate = 180\nflip_horizontal = true\n[video.crop]\ntop = 0.2\n"
+        "[storage]\ninterval_minutes = 5\n",
+        "utf-8",
+    )
+    reset(site)
+    cfg = load_config(site)
+    assert cfg.video.rotate == 180 and cfg.video.flip_horizontal and cfg.video.crop.top == 0.2
+    assert cfg.storage.interval_minutes == 5
+
+
+def _write_many(path, start, n):
+    from hupometer.tools.site_file import write_value
+
+    for i in range(n):
+        write_value(path, "video.detector", "min_area_px", start + i, "parallel")
+
+
+def test_two_processes_writing_at_once_keep_a_valid_file(tmp_path):
+    import multiprocessing
+
+    from hupometer.tools.site_file import history
+
+    site = tmp_path / "standort.toml"
+    site.write_text(SITE, "utf-8")
+    ctx = multiprocessing.get_context("spawn")
+    procs = [ctx.Process(target=_write_many, args=(site, start, 25)) for start in (1000, 2000)]
+    for p in procs:
+        p.start()
+    for p in procs:
+        p.join(60)
+    assert [p.exitcode for p in procs] == [0, 0]
+    assert load_config(site).video.detector.min_area_px in (1024, 2024)
+    assert len(history(site)) == 30
+    assert not list(tmp_path.glob(".*.neu"))
+
+
+def test_a_broken_history_index_is_ignored(tmp_path):
+    from hupometer.tools.site_file import history, history_dir, write_value
+
+    site = tmp_path / "standort.toml"
+    site.write_text(SITE, "utf-8")
+    write_value(site, "video.detector", "min_area_px", 300, "Fläche")
+    index = history_dir(site) / "verlauf.json"
+    for broken in ("17", '[{"id": "20261213-120000-000000"}]', "kaputt"):
+        index.write_text(broken, "utf-8")
+        assert history(site) == []
+    write_value(site, "video.detector", "min_area_px", 400, "neu")
+    assert [v.note for v in history(site)] == ["neu", "(Notiz verloren)"]  # die Fassung von vorher bleibt
+
+
+def test_a_line_separator_in_a_value_does_not_block_later_writes(tmp_path):
+    """TOML erlaubt U+2028 & Co. in Zeichenketten; ``str.splitlines`` trennt dort."""
+    from hupometer.tools.site_file import write_value
+
+    site = tmp_path / "standort.toml"
+    site.write_text(SITE + "# Notiz mit Trenner\x85und mehr\n", "utf-8")
+    write_value(site, "site", "name", "A B\x85C\nD\x7f")
+    write_value(site, "video.detector", "min_area_px", 300)
+    cfg = load_config(site)
+    assert cfg.site.name == "A B\x85C\nD\x7f" and cfg.video.detector.min_area_px == 300
+    assert "# Notiz mit Trenner\x85und mehr" in site.read_text("utf-8")
+
+
+def test_a_lost_history_index_keeps_the_stored_versions(tmp_path):
+    """Ein Stromausfall kann ``verlauf.json`` leeren; die Fassungen bleiben."""
+    from hupometer.tools.site_file import history, history_dir, write_value
+
+    site = tmp_path / "standort.toml"
+    site.write_text(SITE, "utf-8")
+    for area in range(100, 105):
+        write_value(site, "video.detector", "min_area_px", area, f"Fläche {area}")
+    (history_dir(site) / "verlauf.json").write_text("", "utf-8")
+    write_value(site, "video.detector", "min_area_px", 200, "danach")
+    notes = [v.note for v in history(site)]
+    assert len(notes) == 6 and notes[0] == "danach"
+
+
+def test_reset_keeps_the_microphone_calibration_and_the_speed_limit(tmp_path):
+    from hupometer.tools.site_file import reset
+
+    site = tmp_path / "standort.toml"
+    site.write_text(
+        SITE.replace('name = "Test"', 'name = "Test"\nspeed_limit_kmh = 30')
+        + "[audio]\nsample_rate = 48000\ncalibration_offset_db = 3.5\n",
+        "utf-8",
+    )
+    reset(site)
+    cfg = load_config(site)
+    assert cfg.audio.sample_rate == 48000 and cfg.audio.calibration_offset_db == 3.5
+    assert cfg.site.speed_limit_kmh == 30
+
+
+def test_the_history_is_as_private_as_the_site_file(tmp_path):
+    from hupometer.tools.site_file import history_dir, write_value
+
+    site = tmp_path / "standort.toml"
+    site.write_text(SITE, "utf-8")
+    site.chmod(0o600)
+    write_value(site, "video.detector", "min_area_px", 300)
+    folder = history_dir(site)
+    for p in [folder, *folder.iterdir()]:
+        assert p.stat().st_mode & 0o077 == 0, p
+
+
+def test_a_change_that_breaks_toml_gets_the_message_for_the_editor(tmp_path):
+    from hupometer.tools.site_file import write_values
+
+    site = tmp_path / "standort.toml"
+    inline = "[video]\nroi = { polygon = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0]] }\n"
+    site.write_text(inline, "utf-8")
+    with pytest.raises(ValueError, match="im Editor"):
+        write_values(site, {"video.roi.polygon": [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]]}, "Bereich")
+    assert site.read_text("utf-8") == inline
+
+
+def test_a_refused_write_names_the_site_file_not_its_temporary_copy(tmp_path):
+    from hupometer.tools.site_file import write_value
+
+    site = tmp_path / "standort.toml"
+    site.write_text(SITE + "[audio\n", "utf-8")  # schon vorher kaputt
+    with pytest.raises(ConfigError) as refused:
+        write_value(site, "video.detector", "min_area_px", 300)
+    assert str(site) in str(refused.value) and ".neu" not in str(refused.value)
+
+
+def test_a_clock_set_back_keeps_the_newest_version_on_top(tmp_path, monkeypatch):
+    """Der Pi 2 hat keine Uhr mit Batterie: nach einem Stromausfall kann die Zeit zurückspringen."""
+    from datetime import datetime
+
+    from hupometer.tools import site_file
+
+    site = tmp_path / "standort.toml"
+    site.write_text(SITE, "utf-8")
+    monkeypatch.setattr(site_file, "MAX_VERSIONS", 3)
+    for area in range(100, 103):
+        site_file.write_value(site, "video.detector", "min_area_px", area, f"Fläche {area}")
+
+    class Back(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(1970, 1, 1, 0, 0, 5)
+
+    monkeypatch.setattr(site_file, "datetime", Back)
+    site_file.write_value(site, "video.detector", "min_area_px", 200, "zurück")
+    assert [v.note for v in site_file.history(site)] == ["zurück", "Fläche 102", "Fläche 101"]
+
+
+def test_a_read_only_site_file_still_gets_a_history(tmp_path):
+    import os
+
+    from hupometer.tools.site_file import history, write_value
+
+    if os.geteuid() == 0:
+        pytest.skip("root darf alles")
+    site = tmp_path / "standort.toml"
+    site.write_text(SITE, "utf-8")
+    site.chmod(0o444)
+    write_value(site, "video.detector", "min_area_px", 300, "Fläche")
+    assert load_config(site).video.detector.min_area_px == 300 and len(history(site)) == 1
+
+
+def test_a_file_with_old_mac_line_endings_can_be_changed(tmp_path):
+    """``load_config`` liest mit universellen Zeilenenden, also auch ein einzelnes CR."""
+    from hupometer.tools.site_file import write_value
+
+    site = tmp_path / "standort.toml"
+    site.write_bytes(SITE.replace("\n", "\r").encode())
+    write_value(site, "site", "name", "Neu")
+    assert load_config(site).site.name == "Neu"
+
+
+def test_a_stray_file_in_the_history_does_not_block_writes(tmp_path):
+    from hupometer.tools.site_file import history_dir, write_value
+
+    site = tmp_path / "standort.toml"
+    site.write_text(SITE, "utf-8")
+    write_value(site, "video.detector", "min_area_px", 300)
+    (history_dir(site) / "20261399-000000-000000.toml").write_text("", "utf-8")
+    write_value(site, "video.detector", "min_area_px", 400)
+    assert load_config(site).video.detector.min_area_px == 400
+
+
+def test_a_leftover_read_only_index_copy_does_not_block_writes(tmp_path):
+    """Stromausfall zwischen Schreiben und Umbenennen des Verzeichnisses."""
+    import os
+
+    from hupometer.tools.site_file import history, history_dir, write_value
+
+    if os.geteuid() == 0:
+        pytest.skip("root darf alles")
+    site = tmp_path / "standort.toml"
+    site.write_text(SITE, "utf-8")
+    site.chmod(0o444)
+    write_value(site, "video.detector", "min_area_px", 300)
+    leftover = history_dir(site) / ".verlauf.json.neu"
+    leftover.write_text("[]", "utf-8")
+    leftover.chmod(0o444)
+    write_value(site, "video.detector", "min_area_px", 400)
+    assert len(history(site)) == 2
+
+
+def test_a_new_section_in_a_file_with_old_mac_line_endings_gets_lf(tmp_path):
+    from hupometer.tools.site_file import write_value
+
+    site = tmp_path / "standort.toml"
+    site.write_bytes(b'[site]\rname = "x"\r')
+    write_value(site, "video.detector", "min_area_px", 300)
+    assert b"\r" not in site.read_bytes()
+    assert load_config(site).video.detector.min_area_px == 300
+
+
+def test_two_versions_stored_at_the_same_moment_are_both_kept(tmp_path, monkeypatch):
+    from datetime import datetime
+
+    from hupometer.tools import site_file
+
+    class Stuck(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 12, 13, 12, 0, 0, 5)
+
+    site = tmp_path / "standort.toml"
+    site.write_text(SITE, "utf-8")
+    monkeypatch.setattr(site_file, "datetime", Stuck)
+    site_file.write_value(site, "video.detector", "min_area_px", 300, "erste")
+    site_file.write_value(site, "video.detector", "min_area_px", 400, "zweite")
+    versions = site_file.history(site)
+    assert [v.note for v in versions] == ["zweite", "erste"] and versions[0].id != versions[1].id
+    folder = site_file.history_dir(site)
+    assert "min_area_px = 300" in (folder / f"{versions[0].id}.toml").read_text("utf-8")
+
+
+def test_points_must_be_finite_numbers(tmp_path):
+    site = tmp_path / "standort.toml"
+    site.write_text(SITE, "utf-8")
+    with pytest.raises(ValueError, match="endliche"):
+        apply_points(site, "roi", [[float("nan"), 0.0], [1.0, 0.0], [1.0, 1.0]])
