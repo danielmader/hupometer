@@ -18,6 +18,8 @@ Alle wichtigen Änderungen an diesem Projekt. Format nach
 - `preview` und `calibrate` drucken keinen Traceback mehr, wenn der Browser
   eine Anfrage abbricht, etwa beim Neuladen der Seite während der
   Auswertung (`BrokenPipeError`).
+- Git übergeht die Ergebnisse von `calibrate` (`kalibrierung-…`), wenn sie
+  im Repo-Ordner landen; ihre Rohdaten enthalten Wege von Personen.
 - Der Knopf „Als Zähllinie“ der Vorschau behält die Fahrtrichtung der
   Richtungsnamen bei. Wurde die Linie andersherum geklickt, dreht er die
   Punkte um; vorher standen die Namen danach am falschen Pfeil.
