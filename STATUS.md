@@ -168,7 +168,11 @@ Stand: 2026-12-13
    Vorschlag und Klassengrenzen im Browser; der Bericht vergleicht dabei
    Bewegung und Modell.
 2. Daniel probiert in der Vorschau die drei Erkennungen an seiner Straße
-   aus und kalibriert mit Eingaben, damit der Bericht sie mit Zahlen
-   vergleicht.
-3. Auf dem Pi installieren, `hupometer check` und `hupometer preview`
+   aus, je mindestens 10–15 Minuten (bei wenigen Fahrzeugen in 2 Minuten
+   ist der Zufall zu groß), und kalibriert mit Eingaben, damit der Bericht
+   sie mit Zahlen vergleicht.
+3. Daniel prüft das Raster mit seinen geschätzten Tempo-Punkten (ein Auto
+   sollte etwa 4–5 Kästchen lang sein) und vergleicht das Tempo mit einer
+   Testfahrt (`docs/justage.md`, „Geschwindigkeit kalibrieren“).
+4. Auf dem Pi installieren, `hupometer check` und `hupometer preview`
    ausführen, echte Bildrate messen.
