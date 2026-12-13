@@ -19,7 +19,7 @@ Stand: 2026-12-13
   (2026-12-13, nach PR #1). PR #1 wurde per Squash gemergt; `testing`
   wurde danach auf `main` zurückgesetzt (Daniel, 2026-12-13).
   Künftige PRs werden durch Vorspulen von `main` gemergt, nicht per Knopf
-  (`CLAUDE.md`, „Pull Requests mergen“).
+  (Daniel, 2026-12-13).
   Regelsätze für `main` (2026-12-12): kein Force-Push, kein Löschen, für
   alle; Pull Request mit grüner CI (`lint`, `test`, `test-oldest`) und
   lineare Historie, Admins dürfen direkt pushen.
