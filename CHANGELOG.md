@@ -15,6 +15,9 @@ Alle wichtigen Änderungen an diesem Projekt. Format nach
   möglich) zählen nicht mehr als verpasste Fahrzeuge.
 - `preview` und `calibrate` melden einen belegten Port mit einem kurzen
   Hinweis statt eines Tracebacks.
+- `preview` und `calibrate` drucken keinen Traceback mehr, wenn der Browser
+  eine Anfrage abbricht, etwa beim Neuladen der Seite während der
+  Auswertung (`BrokenPipeError`).
 - Der Knopf „Als Zähllinie“ der Vorschau behält die Fahrtrichtung der
   Richtungsnamen bei. Wurde die Linie andersherum geklickt, dreht er die
   Punkte um; vorher standen die Namen danach am falschen Pfeil.

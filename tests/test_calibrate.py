@@ -579,6 +579,53 @@ def test_web_shows_no_image_after_the_capture(tmp_path):
     assert web.store.frames == {}
 
 
+def test_web_stays_quiet_when_the_browser_cancels_a_request(tmp_path, capsys, caplog):
+    """Der Browser bricht ``/status`` ab, während die Auswertung den Rechner
+    auslastet (Strg+C, 2026-12-13): kein Traceback im Terminal."""
+    import socket
+    import struct
+    import threading
+    import time
+
+    from hupometer.calibrate.session import CalibrationSession
+    from hupometer.calibrate.web import CalibrationWeb
+    from hupometer.config import load_config
+
+    session = CalibrationSession(load_config(), minutes=1, out_dir=tmp_path)
+    web = CalibrationWeb(session, "127.0.0.1", 0)
+    asked, answer, done = threading.Event(), threading.Event(), threading.Event()
+    status = web.status
+
+    def slow_status():
+        asked.set()
+        answer.wait(5)
+        return status()
+
+    web.status = slow_status
+    close = web.server.shutdown_request
+
+    def shutdown_request(request):  # läuft als Letztes, nach handle_error
+        close(request)
+        done.set()
+
+    web.server.shutdown_request = shutdown_request
+    caplog.set_level("DEBUG", logger="hupometer.tools.preview_server")
+    web.start()
+    try:
+        with socket.create_connection(("127.0.0.1", web.port), timeout=5) as client:
+            client.sendall(b"GET /status HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
+            assert asked.wait(5)
+            # sofort mit RST schließen, wie ein abgebrochener Abruf
+            client.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+        time.sleep(0.1)
+        answer.set()
+        assert done.wait(5)
+    finally:
+        web.stop()
+    assert "Traceback" not in capsys.readouterr().err
+    assert "hat die Verbindung getrennt" in caplog.text  # der Abbruch kam wirklich an
+
+
 def test_web_encodes_no_preview_without_a_viewer(tmp_path):
     from hupometer.calibrate.web import CalibrationWeb
 

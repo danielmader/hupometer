@@ -14,13 +14,21 @@ import logging
 import math
 import threading
 from http import HTTPStatus
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from typing import Any, Optional
 from urllib.parse import parse_qs, urlparse
 
 import numpy as np
 
-from ..tools.preview_server import FrameStore, encode_jpeg, host_allowed, own_names, read_post, stream_mjpeg
+from ..tools.preview_server import (
+    FrameStore,
+    QuietHTTPServer,
+    encode_jpeg,
+    host_allowed,
+    own_names,
+    read_post,
+    stream_mjpeg,
+)
 from ..video.detector import Detection
 from ..video.geometry import in_view, to_pixels
 from ..video.overlay import draw_overlay
@@ -63,8 +71,7 @@ class CalibrationWeb:
             "roi": in_view(v).roi.polygon,
             "line": in_view(v).counting.line,
         }
-        self.server = ThreadingHTTPServer((host, port), self._handler())
-        self.server.daemon_threads = True
+        self.server = QuietHTTPServer((host, port), self._handler())
         own_names()  # vor der ersten Anfrage, falls die Namensauflösung dauert
 
     @property

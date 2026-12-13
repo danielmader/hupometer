@@ -22,13 +22,14 @@ import json
 import logging
 import signal
 import socket
+import sys
 import threading
 import time
 from collections.abc import Callable
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 from urllib.parse import parse_qs, urlparse
 
 import numpy as np
@@ -237,6 +238,19 @@ def make_handler(
     return Handler
 
 
+class QuietHTTPServer(ThreadingHTTPServer):
+    """Trennt der Browser während einer Antwort (Seite neu geladen, Abruf
+    abgebrochen), ist das kein Fehler: ohne Traceback im Terminal."""
+
+    daemon_threads = True
+
+    def handle_error(self, request: socket.socket | tuple[bytes, socket.socket], client_address: Any) -> None:
+        if isinstance(sys.exc_info()[1], ConnectionError):
+            log.debug("Browser %s hat die Verbindung getrennt", client_address)
+            return
+        super().handle_error(request, client_address)
+
+
 def stream_mjpeg(handler: BaseHTTPRequestHandler, store: FrameStore, view: str) -> None:
     """Sendet die Bilder einer Ansicht als MJPEG, bis der Browser trennt oder
     ``store`` geschlossen wird."""
@@ -253,7 +267,7 @@ def stream_mjpeg(handler: BaseHTTPRequestHandler, store: FrameStore, view: str) 
                 continue
             handler.wfile.write(BOUNDARY + b"\r\nContent-Type: image/jpeg\r\nContent-Length: ")
             handler.wfile.write(str(len(jpg)).encode() + b"\r\n\r\n" + jpg + b"\r\n")
-    except (BrokenPipeError, ConnectionResetError):
+    except ConnectionError:
         pass
 
 
@@ -331,10 +345,7 @@ class Preview:
             return 0.0
 
     def run(self) -> None:
-        server = ThreadingHTTPServer(
-            (self.host, self.port), make_handler(self.store, self._info, self._crop, self._apply)
-        )
-        server.daemon_threads = True
+        server = QuietHTTPServer((self.host, self.port), make_handler(self.store, self._info, self._crop, self._apply))
         own_names()  # vor der ersten Anfrage, falls die Namensauflösung dauert
         threading.Thread(target=server.serve_forever, name="http", daemon=True).start()
         shown_host = self.host if self.host not in ("0.0.0.0", "") else "<IP-des-Pi>"
