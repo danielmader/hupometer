@@ -6,7 +6,7 @@
 
 ```bash
 sudo cp deploy/hupometer.service /etc/systemd/system/
-sudo chown root: /etc/hupometer/standort.toml    # Einrichtung abgeschlossen
+sudo chown root: /etc/hupometer /etc/hupometer/standort.toml    # Einrichtung abgeschlossen
 sudo systemctl daemon-reload
 sudo systemctl enable --now hupometer
 systemctl status hupometer

@@ -3,6 +3,7 @@
 import wave
 
 import numpy as np
+import pytest
 
 from hupometer.app import Application
 from hupometer.cli import main
@@ -42,3 +43,34 @@ def test_offline_run_and_report(tmp_path, capsys):
     rec = dict(zip(header.split(";"), row.split(";")))
     assert rec["fahrzeuge_gesamt"] == "2"
     assert rec["hupen"] == "1"
+
+
+def test_a_busy_port_gets_a_short_message(tmp_path, capsys):
+    """2026-12-12: 'preview' brach mit einem langen Traceback ab, weil
+    'calibrate' den Port noch hielt."""
+    import socket
+
+    with socket.socket() as busy:
+        busy.bind(("127.0.0.1", 0))
+        busy.listen()
+        port = str(busy.getsockname()[1])
+        for command in (["preview", "--no-reload"], ["calibrate", "--out", str(tmp_path)]):
+            assert main([*command, "--host", "127.0.0.1", "--port", port]) == 1
+            err = capsys.readouterr().err
+            assert f"Port {port} ist belegt" in err and "--port" in err
+
+
+def test_without_command_shows_help_with_examples(capsys):
+    assert main([]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("usage: hupometer")
+    assert "Beispiele:" in out
+    assert "hupometer preview" in out
+    assert "hupometer report --day gestern" in out
+
+
+def test_help_option_shows_the_same_examples(capsys):
+    with pytest.raises(SystemExit) as exc:
+        main(["-h"])
+    assert exc.value.code == 0
+    assert "Beispiele:" in capsys.readouterr().out

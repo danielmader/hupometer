@@ -12,6 +12,8 @@ from ..video.tracker import Track
 #: Fahrzeugtypen der Eingabe
 KINDS = ("auto", "rad", "lkw_bus", "motorrad")
 KIND_NAMES = {"auto": "Auto", "rad": "Fahrrad", "lkw_bus": "Lkw/Bus/Anhänger", "motorrad": "Motorrad"}
+#: Fahrzeugklasse der Standardkonfiguration zu jedem Typ der Eingabe
+CLASS_OF_KIND = {"rad": "zweirad", "motorrad": "zweirad", "auto": "pkw", "lkw_bus": "lkw_bus"}
 
 #: Tasten in der Reihenfolge der Knöpfe: Zeigefinger auf Auto, nach außen
 #: Lkw/Bus, Fahrrad, Motorrad; Ziffernreihe oder Grundreihe. Linke Hand
@@ -46,6 +48,8 @@ class Count:
     size: float = 0.0
     speed_kmh: Optional[float] = None
     night: bool = False
+    #: Klasse, die hupometer dem Fahrzeug gegeben hat (nur beim Nachspielen gesetzt)
+    vehicle_class: str = ""
     #: Spur der Zählung (nur beim Nachspielen gesetzt; für Maßstab und Klassen)
     track: Optional[Track] = field(default=None, compare=False, repr=False)
 

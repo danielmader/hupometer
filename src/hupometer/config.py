@@ -12,6 +12,7 @@ from __future__ import annotations
 import copy
 import dataclasses
 import difflib
+import functools
 import tomllib
 import types
 import typing
@@ -25,6 +26,11 @@ Point = list[float]
 
 class ConfigError(ValueError):
     """Fehler in der Konfiguration."""
+
+
+class ModelError(RuntimeError):
+    """Erkennungsmodell fehlt, ist nicht lesbar oder kein YOLOX-Modell
+    (hier statt in ``video.model``, damit es sich ohne numpy fangen lässt)."""
 
 
 # ---------------------------------------------------------------------------
@@ -69,8 +75,18 @@ class RoiConfig:
     polygon: list[Point]
 
 
+#: Erkennung bei Tag (``video.detector.method``) mit Namen für Meldungen
+DETECTOR_METHODS = {"motion": "Bewegung", "model": "Modell", "hybrid": "Bewegung + Modell"}
+
+
+def uses_model(method: str) -> bool:
+    """Braucht diese Erkennung das Erkennungsmodell?"""
+    return method in ("model", "hybrid")
+
+
 @dataclass(frozen=True)
 class DetectorConfig:
+    method: str
     history: int
     var_threshold: float
     detect_shadows: bool
@@ -81,6 +97,21 @@ class DetectorConfig:
     min_area_px: float
     max_area_px: float
     warmup_frames: int
+
+
+@dataclass(frozen=True)
+class ModelConfig:
+    path: str
+    input_size: int
+    score_threshold: float
+    nms_threshold: float
+    # Klasse der Standortdatei je erkanntem Typ; leer = nicht zählen ("model")
+    # bzw. Klasse nach Größe ("hybrid")
+    car: str
+    bus: str
+    truck: str
+    bicycle: str
+    motorcycle: str
 
 
 @dataclass(frozen=True)
@@ -152,6 +183,7 @@ class VideoConfig:
     reconnect_delay_s: float
     roi: RoiConfig
     detector: DetectorConfig
+    model: ModelConfig
     tracker: TrackerConfig
     counting: CountingConfig
     speed: SpeedConfig
@@ -206,6 +238,14 @@ class Config:
 
 
 def load_default_dict() -> dict[str, Any]:
+    """Standardwerte als Kopie. Gelesen wird die Datei nur einmal: Ein
+    laufendes Programm behält die Standardwerte seines Starts, auch wenn
+    ``default.toml`` inzwischen zu neuerem Code passt (Update im Betrieb)."""
+    return copy.deepcopy(_default_dict())
+
+
+@functools.cache
+def _default_dict() -> dict[str, Any]:
     text = resources.files("hupometer").joinpath("default.toml").read_text("utf-8")
     return tomllib.loads(text)
 
@@ -337,6 +377,18 @@ def _check_points(points: list[Point], path: str, count: int | None = None, norm
             )
 
 
+def check_model_classes(v: VideoConfig) -> None:
+    """Die Typen des Modells müssen Klassen des Standorts sein."""
+    names = {k.name for k in v.classify.classes}
+    for kind in ("car", "bus", "truck", "bicycle", "motorcycle"):
+        target = getattr(v.model, kind)
+        _check(
+            target == "" or target in names,
+            f"video.model.{kind} = '{target}' ist keine Klasse aus video.classify.classes "
+            "(leer = mit 'model' nicht zählen, mit 'hybrid' Klasse nach Größe)",
+        )
+
+
 def validate(cfg: Config) -> None:
     s, v, a = cfg.storage, cfg.video, cfg.audio
 
@@ -369,6 +421,10 @@ def validate(cfg: Config) -> None:
         _check(len(v.roi.polygon) >= 3, "video.roi.polygon braucht mindestens 3 Punkte")
         _check_points(v.roi.polygon, "video.roi.polygon")
     d = v.detector
+    _check(
+        d.method in DETECTOR_METHODS,
+        f"video.detector.method muss {', '.join(repr(m) for m in DETECTOR_METHODS)} sein, nicht {d.method!r}",
+    )
     _check(d.blur_kernel == 0 or d.blur_kernel % 2 == 1, "video.detector.blur_kernel muss 0 oder ungerade sein")
     _check(d.morph_kernel >= 1, "video.detector.morph_kernel muss >= 1 sein")
     _check(d.min_area_px > 0, "video.detector.min_area_px muss > 0 sein")
@@ -401,6 +457,12 @@ def validate(cfg: Config) -> None:
     )
     finite = [m for m in maxima if m is not None]
     _check(finite == sorted(finite), "video.classify.classes: 'max'-Werte müssen aufsteigend sein")
+    m = v.model
+    _check(m.input_size >= 32 and m.input_size % 32 == 0, "video.model.input_size muss ein Vielfaches von 32 sein")
+    _check(0 < m.score_threshold < 1, "video.model.score_threshold muss zwischen 0 und 1 liegen")
+    _check(0 < m.nms_threshold < 1, "video.model.nms_threshold muss zwischen 0 und 1 liegen")
+    if uses_model(v.detector.method):
+        check_model_classes(v)
     n = v.night
     _check(n.mode in {"auto", "on", "off"}, "video.night.mode muss 'auto', 'on' oder 'off' sein")
     _check(

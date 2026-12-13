@@ -6,6 +6,86 @@ Alle wichtigen Änderungen an diesem Projekt. Format nach
 
 ## [Unreleased]
 
+### Behoben
+
+- Kalibrierung: Die grobe Tempo-Kalibrierung legt das Raster dorthin, wo
+  die Autos die Straße berühren, nicht auf Höhe der Karosserie. Vorher
+  stimmte der Maßstab nur in der Mitte der markierten Autos, auf der nahen
+  und der fernen Spur nicht.
+- Kalibrierung: Klassengrenzen misst hupometer mit den bisherigen
+  Einstellungen. Erhöhte der Vorschlag `min_area_px`, fielen kleine
+  Fahrzeuge heraus, und es gab keinen Klassenvorschlag. Verliert der
+  Vorschlag einen Typ zum großen Teil, warnt der Bericht.
+- Ein laufendes Programm liest `default.toml` nicht mehr neu. Wurde sie
+  während einer Kalibrierung aktualisiert, scheiterten Abstimmung,
+  Tempo- und Klassenvorschlag an „Unbekannter Schlüssel“.
+- Eingaben aus der Lernphase am Anfang einer Kalibrierung (im Abspieler
+  möglich) zählen nicht mehr als verpasste Fahrzeuge.
+- `preview` und `calibrate` melden einen belegten Port mit einem kurzen
+  Hinweis statt eines Tracebacks.
+- `preview` und `calibrate` drucken keinen Traceback mehr, wenn der Browser
+  eine Anfrage abbricht, etwa beim Neuladen der Seite während der
+  Auswertung (`BrokenPipeError`).
+- Git übergeht die Ergebnisse von `calibrate` (`kalibrierung-…`), wenn sie
+  im Repo-Ordner landen; ihre Rohdaten enthalten Wege von Personen.
+- Der Knopf „Als Zähllinie“ der Vorschau behält die Fahrtrichtung der
+  Richtungsnamen bei. Wurde die Linie andersherum geklickt, dreht er die
+  Punkte um; vorher standen die Namen danach am falschen Pfeil.
+- `hupometer check` rechnet bei um 90° oder 270° gedrehter Kamera mit dem
+  hochkant liegenden Bild (Pixel pro Meter an der Zähllinie).
+- `docs/installation.md`: Auch der Ordner `/etc/hupometer` gehört während
+  der Einrichtung dem eigenen Benutzer. Sonst scheitern die Knöpfe der
+  Vorschau, die die Standortdatei über eine Kopie im selben Ordner ersetzen.
+
+### Hinzugefügt
+
+- Einstellungen im Browser: Vorschau und Kalibrierung zeigen jeden Wert der
+  Standortdatei mit Erklärung; ändern, auf den Standard setzen, frühere
+  Fassungen zurückholen (hupometer hebt vor jeder Änderung die bisherige
+  auf) oder alles außer Ort, Kamera, Mikrofon, Datenbank und Modelldatei
+  zurücksetzen. Auch die Erkennung lässt sich hier dauerhaft umschalten.
+- Dritte Erkennung `video.detector.method = "hybrid"`: Die Bewegung zählt,
+  das Erkennungsmodell nennt den Typ der bewegten Fahrzeuge. Die
+  Kalibrierung vergleicht alle drei Erkennungen mit den Eingaben.
+- Vorschau: Knöpfe schalten die Erkennung (Bewegung, Modell, Bewegung +
+  Modell) ohne Neustart um; eine Tabelle zeigt je Erkennung, was sie
+  gezählt hat, auch je Stunde.
+- Kalibrierung: Der Bericht im Browser übernimmt angehakte Änderungen in die
+  Standortdatei, und die Klassengrenzen lassen sich an den Größen der
+  eingegebenen Fahrzeuge ziehen. `calibrate --data` öffnet dieselbe Seite
+  (`--no-web` ohne).
+- `hupometer` ohne Befehl zeigt die Hilfe mit den wichtigsten Beispielen
+  statt einer Fehlermeldung; `hupometer -h` zeigt sie ebenso.
+- Notebook `notebooks/labor.ipynb` zum Ausprobieren am PC: Geometrie,
+  Bewegungserkennung und Erkennungsmodell im Vergleich an einer Szene mit
+  bekanntem Soll, Webcam, Hupenerkennung, Statistik. Eigene Werte in
+  `notebooks/lokal.toml` (nicht im Repo). Ausgaben können Kamerabilder
+  enthalten: Ein Git-Filter (`notebooks/ohne_ausgaben.py`, einmal je Klon
+  einrichten) nimmt sie beim Commit heraus, und ein Test lehnt Notebooks mit
+  gespeicherten Ausgaben ab.
+- Erkennungsmodell YOLOX-nano für Pi 4/5 oder PC
+  (`[video.detector] method = "model"`, `[video.model]`): Bei Tag findet ein
+  neuronales Netz über OpenCV DNN die Fahrzeuge und nennt ihren Typ (Auto,
+  Bus, Lkw, Fahrrad, Motorrad); nachts zählen weiter die Lichter. Keine neue
+  Abhängigkeit. Siehe `docs/modell.md`.
+- Befehl `hupometer model-download`: lädt das Modell (Apache-2.0) von der
+  Release-Seite von YOLOX und legt es nur ab, wenn die SHA-256-Prüfsumme
+  stimmt, und trägt einen abweichenden Pfad (`--to`) in die Standortdatei
+  ein. Liegt die Datei mit richtiger Prüfsumme schon da, lädt er nicht neu.
+  `hupometer check` zeigt Datei, Prüfsumme und Zeit je Bild.
+- `hupometer calibrate` vergleicht Bewegungserkennung und Modell an deinen
+  Eingaben, wenn die Modelldatei bereitliegt, und schlägt die andere
+  Erkennung vor, wenn sie besser zählt. Ein Modell, das langsamer rechnet,
+  als die Bilder der Aufnahme kamen, schlägt es nicht vor. Der Bericht
+  zeigt bei Tag auch, wie oft der Typ stimmte.
+
+### Geändert
+
+- `docs/justage.md`: Tempo-Kalibrierung Schritt für Schritt mit Skizze
+  (`docs/bilder/tempo-punkte.svg`): welche vier Punkte, Reihenfolge der
+  Klicks und der `world_points`, Maße schätzen an Teilen, die sich
+  wiederholen, und warum nur die Länge entlang der Straße das Tempo ändert.
+
 ## [0.2.0] - 2026-12-12
 
 Erste veröffentlichte Version.

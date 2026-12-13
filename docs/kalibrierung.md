@@ -19,6 +19,7 @@ Auswertebereich und Zähllinie.
 
 2. Im Browser `http://<IP-des-Pi>:8080/` öffnen, am PC oder am Handy.
 3. Warten, bis oben „Läuft“ steht. Vorher lernt hupometer den Hintergrund.
+   Eingaben aus dieser Zeit, auch im Abspieler, zählen nicht.
 4. Jedes Fahrzeug eingeben, **wenn es die rote Zähllinie überquert**:
 
    | Richtung 0 (linke Hand, linke Spalte) | Richtung 1 (rechte Hand, rechte Spalte) |
@@ -62,8 +63,24 @@ Auswertebereich und Zähllinie.
    im Terminal wertet sofort aus, ohne Abspieler.
 
    ![Bericht im Browser nach der Auswertung](bilder/kalibrierung-bericht.png)
-7. Den Vorschlag (`kalibrierung-….toml`) prüfen und die Werte in die
-   Standortdatei übernehmen. Dann den Dienst wieder starten.
+7. Unter dem Bericht in die Standortdatei übernehmen:
+   - Jede vorgeschlagene Änderung steht mit „bisher“, „neu“ und einem
+     Häkchen da. Was du nicht willst, wählst du ab; dann „Angehakte
+     übernehmen“.
+   - Darunter die **Klassengrenzen**: ein Punkt je eingegebenem Fahrzeug,
+     das hupometer bei Tag gezählt hat, nach Typ in Zeilen und nach Größe
+     von links nach rechts. Die beiden Linien trennen Zweirad, Pkw und
+     Lkw/Bus. Ziehe sie oder tippe die Zahlen ein; die Tabelle darunter
+     zeigt sofort, wie viele Fahrzeuge je Typ richtig lägen. Dann
+     „Klassengrenzen übernehmen“.
+   - Ganz unten das Feld **Einstellungen der Standortdatei** wie in der
+     [Vorschau](justage.md#vorschau-starten).
+
+   hupometer prüft die Datei vor dem Schreiben wie beim Start und hebt die
+   bisherige Fassung auf („Verlauf und Zurücksetzen“). Dafür braucht
+   `calibrate` die Standortdatei (`-c` oder `/etc/hupometer/standort.toml`)
+   und Schreibrecht auf sie und ihren Ordner. Dann den Dienst wieder
+   starten.
 
 Eine kleine Verzögerung beim Drücken ist kein Problem: hupometer misst
 deine typische Reaktionszeit und rechnet sie heraus. Wichtig ist nur, dass
@@ -76,16 +93,23 @@ zählt, gilt nicht als Fehler.
 - **Vergleich:** Je Richtung zeigt der Bericht Eingaben, Zählungen,
   Treffer, verpasste Fahrzeuge und zusätzliche Zählungen. Die
   Übereinstimmung (F1) ist 100 %, wenn jedes Fahrzeug genau einmal gezählt
-  wurde und nichts dazu kam.
+  wurde und nichts dazu kam. „Typ richtig bei Tag“ zählt die Treffer, bei
+  denen die Klasse von hupometer zu deinem Typ passt (Auto `pkw`,
+  Lkw/Bus/Anhänger `lkw_bus`, Fahrrad und Motorrad `zweirad`).
 - **Einstellungen suchen:** hupometer spielt die Zählung mit anderen Werten
   nach und behält einen Wert nur, wenn er mehr Fahrzeuge richtig trifft.
-  Durchprobiert werden Mindestfläche, Tracker, Mindestlänge einer Spur und
-  nachts Lichtschwelle, Lichtgröße, Gruppierung und `vehicle_length_px`.
+  Durchprobiert werden Mindestfläche (nur bei Bewegungserkennung), Tracker,
+  Mindestlänge einer Spur und nachts Lichtschwelle, Lichtgröße, Gruppierung
+  und `vehicle_length_px`.
   Außerdem wertet es die Bilder mit einem empfindlicheren und einem
-  unempfindlicheren Hintergrundmodell (`var_threshold`) erneut aus, dazu
-  einmal mit unveränderten Einstellungen als Kontrolle. Ein anderes
+  unempfindlicheren Hintergrundmodell (`var_threshold`) erneut aus (mit
+  `method = "model"` nur, wenn die Sitzung Nachtbilder hat), dazu einmal mit
+  unveränderten Einstellungen als Kontrolle. Ein anderes
   Hintergrundmodell schlägt hupometer nur vor, wenn es besser zählt als
-  diese Kontrolle. Mit `--quick` entfällt das, und die Auswertung ist
+  diese Kontrolle. Liegt das [Erkennungsmodell](modell.md) bereit, wertet
+  hupometer die Bilder auch mit den beiden anderen Erkennungen aus
+  (Bewegung, Modell, Bewegung + Modell) und zeigt den Vergleich im Abschnitt „Erkennung im
+  Vergleich“. Mit `--quick` entfällt das, und die Auswertung ist
   schneller fertig.
 - **Tempo-Maßstab:** Aus der Länge der Fahrzeuge, die du als Auto
   eingegeben hast, ergibt sich der Maßstab im Bild. Angenommen wird, dass
@@ -99,6 +123,14 @@ zählt, gilt nicht als Fehler.
   (Fahrrad, Motorrad), `pkw` (Auto) und `lkw_bus` dorthin, wo sich deine
   Eingaben am besten trennen. Nötig sind je mindestens 3 Fahrzeuge, und die
   Typen müssen sich nach Größe trennen lassen. Nachts gibt es keine Klassen.
+  Die Größen misst hupometer mit deinen bisherigen Einstellungen (und dem
+  vorgeschlagenen Tempo-Maßstab): Erhöht der Vorschlag `min_area_px`, fielen
+  sonst kleine Fahrzeuge wie Fahrräder heraus. Erkennt hupometer einen Typ
+  mit den vorgeschlagenen Einstellungen höchstens halb so oft wie vorher,
+  warnt der Bericht; dann die betreffende Änderung abwählen.
+  Mit `method = "model"` ([Erkennungsmodell](modell.md)) kommt der Typ bei
+  Tag vom Modell; dann schlägt hupometer keine Grenzen vor. Mit `"hybrid"`
+  gelten die Grenzen für Fahrzeuge, denen das Modell keinen Typ gibt.
 
 Bei wenigen Fahrzeugen ist der Vorschlag nur so gut wie die Stichprobe. Am
 besten kalibrierst du zu einer Zeit mit regem Verkehr, und einmal bei Tag
@@ -114,9 +146,10 @@ und einmal bei Nacht.
 | `kalibrierung-JJJJ-MM-TT-HHMM.toml` | Vorschlag für die Standortdatei, mit den bisherigen Werten als Kommentar |
 | `kalibrierung-JJJJ-MM-TT-HHMM-daten.json.gz` | Eingaben und erkannte Rahmen je Bild, nur Zahlen |
 
-Die Abschnitte im Vorschlag (etwa `[video.tracker]`) gibt es in der
-Standortdatei oft schon. Dann die Werte in den vorhandenen Abschnitt
-übernehmen; ein Abschnitt darf in einer TOML-Datei nur einmal vorkommen.
+Überträgst du den Vorschlag von Hand: Die Abschnitte (etwa
+`[video.tracker]`) gibt es in der Standortdatei oft schon. Dann die Werte in
+den vorhandenen Abschnitt übernehmen; ein Abschnitt darf in einer TOML-Datei
+nur einmal vorkommen.
 
 Mit den Rohdaten lässt sich die Auswertung später wiederholen, auch am PC
 und ohne Kamera:
@@ -126,7 +159,9 @@ hupometer calibrate --data kalibrierung-2026-12-11-2135-daten.json.gz --out .
 ```
 
 Dabei schreibt hupometer nur Bericht und Vorschlag; die Rohdaten gibt es
-ja schon.
+ja schon. Danach öffnet es dieselbe Seite wie nach einer Live-Sitzung, mit
+Bericht, Übernehmen, Klassengrenzen und Einstellungen (`--host`, `--port`
+wie sonst; beenden mit Strg+C). `--no-web` lässt die Seite weg.
 
 ### Tag und Nacht gemeinsam
 
@@ -153,7 +188,8 @@ den Vergleich je Sitzung und für alle zusammen.
 - Das Hintergrundmodell (`var_threshold`) stimmt nur die Live-Sitzung ab,
   weil dafür die Bilder nötig sind.
 - Die Sitzungen müssen dieselbe Bildgröße, denselben Auswertebereich,
-  dieselbe Zähllinie und dieselbe Drehung und Spiegelung haben; sonst
+  dieselbe Zähllinie, dieselbe Drehung und Spiegelung und dieselbe
+  Erkennung (`video.detector.method`) haben; sonst
   bricht hupometer mit einer Meldung ab.
 - Eine Sitzung ohne Eingaben wird nicht abgestimmt.
 
@@ -172,7 +208,8 @@ sagt das. Die Bilder bleiben also höchstens 30 Minuten Aufnahme plus
 12 Stunden plus die Dauer der Auswertung im Arbeitsspeicher.
 
 Solange `hupometer calibrate` läuft, kann jeder im selben Netz die Seite
-öffnen, auch den Abspieler. Seiten anderer Webseiten im Browser bekommen
+öffnen, auch den Abspieler, und über „Übernehmen“ und das Feld
+„Einstellungen“ die Standortdatei ändern. Seiten anderer Webseiten im Browser bekommen
 keine Bilder: hupometer beantwortet nur Anfragen an eine IP-Adresse,
 `localhost` oder den Namen des Pi. Soll nur der Pi selbst die Seite
 anbieten, starte mit `--host 127.0.0.1` und öffne sie über einen

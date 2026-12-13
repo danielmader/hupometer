@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections import Counter
 from collections.abc import Callable
 from typing import Optional
 
@@ -129,7 +130,7 @@ class VehicleCounter:
                 continue
             speed = self.estimate_speed(tr.observations)
             size = self.estimate_size(tr.observations)
-            vclass = self.classify(size)
+            vclass = self.track_class(tr, size)
             direction = self.cfg.counting.direction_names[tr.crossed_direction]
             self.totals[direction] += 1
             events.append(
@@ -205,6 +206,14 @@ class VehicleCounter:
             if cls.max is None or size <= cls.max:
                 return cls.name
         return self.cfg.classify.classes[-1].name
+
+    def track_class(self, tr: Track, size: float) -> str:
+        """Klasse der Spur: bei Tag die häufigste Klasse, die das
+        Erkennungsmodell den Rahmen gegeben hat, sonst nach der Größe."""
+        labels = [o.det.label for o in tr.observations if o.det.label]
+        if labels and not self.night_mode:
+            return Counter(labels).most_common(1)[0][0]
+        return self.classify(size)
 
     def live_speed(self, tr: Track, window: int = 8) -> Optional[float]:
         """Laufende Schätzung für die Vorschau (ohne Mindestlängen-Prüfung)."""

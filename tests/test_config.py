@@ -62,3 +62,22 @@ def test_normalized_coordinates_checked(tmp_path):
 def test_horn_band_checked(tmp_path):
     with pytest.raises(ConfigError, match="f_min_hz"):
         load_config(write(tmp_path, "[audio.horn]\nf_min_hz = 900.0\n"))
+
+
+def test_defaults_are_read_once_so_a_running_program_keeps_them(monkeypatch):
+    """Eine lange Kalibrierung lief weiter, während default.toml einen neuen
+    Abschnitt bekam; danach scheiterte jedes with_changes an 'Unbekannter
+    Schlüssel' (2026-12-12)."""
+    from importlib import resources
+
+    from hupometer.config import load_config, load_default_dict
+
+    first = load_default_dict()
+    first["site"]["name"] = "verändert"  # eine Kopie, nicht der gemerkte Stand
+
+    def changed(_package):
+        raise AssertionError("default.toml erneut gelesen")
+
+    monkeypatch.setattr(resources, "files", changed)
+    assert load_default_dict()["site"]["name"] != "verändert"
+    assert load_config().site.name

@@ -76,13 +76,37 @@ Wichtige Bedienelemente:
   ihren Ordner; `/etc/hupometer/` gehört meist root.
 - **Standbild** friert das Bild ein, damit du präzise klicken kannst.
 - **Bewegungsmaske** zeigt, was der Detektor als bewegt ansieht.
-- **Automatisches Neuladen:** Sobald du die Standortdatei speicherst, startet
-  die Vorschau mit den neuen Werten. Am besten Editor (z. B. per SSH) und
-  Browser nebeneinander öffnen.
+- **Erkennung** schaltet zwischen Bewegung, Modell und Bewegung + Modell um,
+  ohne Neustart und nur in der Vorschau; die Tabelle darunter vergleicht die
+  Zählungen je Stunde ([Vergleich in der Vorschau](modell.md#vergleich-in-der-vorschau)).
+  Modell und Bewegung + Modell brauchen die Modelldatei.
+- **Einstellungen der Standortdatei** (unten rechts): jeder Wert aus
+  `default.toml` mit seiner Erklärung, nach Abschnitten. Gelb sind die Werte,
+  die in der Standortdatei stehen; für alle anderen gilt der Standard. Einen
+  Wert ändern und mit Enter oder „Speichern“ schreiben, Auswahlfelder und
+  Häkchen schreiben sofort. „Standard“ nimmt einen Wert aus der Datei. Listen
+  schreibst du wie in TOML, etwa `["stadteinwaerts", "stadtauswaerts"]`.
+  hupometer prüft die Datei vorher wie beim Start und hebt vor jeder Änderung
+  die bisherige Fassung auf (die letzten 30, im Ordner
+  `.standort.toml.verlauf` neben der Datei). Unter „Verlauf und
+  Zurücksetzen“ holst du eine frühere Fassung zurück oder setzt alles außer
+  Ort (Name, Zeitzone, Tempolimit), Kamera (Gerät, Auflösung, Drehung,
+  Zuschnitt), Mikrofon (Gerät, Abtastrate, Pegelabgleich), Datenbank mit
+  Intervall und Modelldatei auf den Standard. Mit
+  `#einstellungen` am Ende der Adresse ist das Feld gleich offen.
+- **Automatisches Neuladen:** Sobald sich die Standortdatei ändert, über das
+  Feld oder im Editor, startet die Vorschau mit den neuen Werten.
 - In den ersten Sekunden (`warmup_frames`) lernt das System den Hintergrund
   und zählt noch nichts.
 - Zählungen in der Vorschau erscheinen nur im Terminal und werden **nicht**
   gespeichert.
+
+Solange die Vorschau läuft, kann jeder im selben Netz die Seite öffnen und
+über die Knöpfe und das Feld „Einstellungen“ die Standortdatei ändern.
+Starte sie deshalb nur im eigenen Netz und beende sie danach; soll nur der
+Pi selbst die Seite anbieten, starte mit `--host 127.0.0.1` und öffne sie
+über einen SSH-Tunnel (wie bei der
+[Kalibrierung](kalibrierung.md#datenschutz)).
 
 Die Vorschau beendest du nach der Einrichtung mit Strg+C. Der Dauerbetrieb
 ([Dauerbetrieb](betrieb.md#dauerbetrieb)) hat keine Vorschau.
@@ -136,6 +160,13 @@ Fahrzeuge vollständig und gut getrennt sichtbar. Die Vorschau zeigt an der
 Linie zwei Pfeile mit den Richtungsnamen. Passt die Zuordnung nicht, tauschst
 du einfach die beiden Namen.
 
+Die Reihenfolge der beiden Punkte legt fest, welche Fahrtrichtung die erste
+ist. Der Knopf „Als Zähllinie“ übernimmt deshalb die Richtung der bisherigen
+Linie: Klickst du die neue andersherum, dreht er die Punkte um, und die Namen
+bleiben bei ihrer Fahrtrichtung. Liegt die neue Linie quer zur alten, kann
+er das nicht entscheiden und bittet dich, die Pfeile zu prüfen. Von Hand
+eingetragene Linien prüfst du ebenfalls an den Pfeilen.
+
 ```toml
 [video.counting]
 line = [[0.50, 0.35], [0.50, 1.00]]
@@ -161,37 +192,70 @@ Ansicht **Bewegungsmaske** wählen und Verkehr beobachten:
 ### Geschwindigkeit kalibrieren
 
 Die Geschwindigkeit wird über eine **Homographie** bestimmt. Sie bildet
-Bildpunkte auf die Fahrbahnebene in Metern ab. Dazu brauchst du vier Punkte,
-deren Lage auf der Straße du kennst.
+Bildpunkte auf die Fahrbahnebene in Metern ab. Dazu brauchst du vier Punkte
+am Boden, deren Abstände du kennst: die Ecken eines Rechtecks.
 
-1. **Referenzpunkte festlegen.** Am einfachsten ist ein Rechteck auf der
-   Fahrbahn: zwei Punkte am nahen Fahrbahnrand im Abstand *L*
-   (z. B. 10–20 m) und die zwei gegenüberliegenden Punkte am fernen Rand.
-   Gut geeignet sind Kreidemarken, Fugen, Leitpfosten-Füße oder
-   Fahrbahnmarkierungen. Messen mit Maßband oder Messrad. Die Fahrbahnbreite
-   misst du ebenfalls. Je größer das Rechteck, desto genauer.
-2. **Weltkoordinaten** in Metern eintragen: X entlang der Fahrbahn, Y quer.
-3. **Bildpunkte** in der Vorschau per Standbild anklicken, **in derselben
-   Reihenfolge** wie die Weltpunkte.
-4. Eintragen und `enabled = true` setzen:
+![Vier Punkte am Boden im Kamerabild und dieselben Punkte von oben mit ihren Koordinaten in Metern](bilder/tempo-punkte.svg)
+
+1. **Rechteck am Boden wählen.**
+   - P1 und P2 liegen am nahen Rand der Fahrbahn, P3 und P4 genau
+     gegenüber am fernen Rand. P1→P2 läuft also entlang der Straße.
+   - Die Punkte liegen am Boden: Bordsteinkante, Fuge, Gullydeckel,
+     Ende einer Markierung, Ecke einer Parkbucht. Nicht auf Autos, Pfosten
+     oder Dächern.
+   - Die Punkte dürfen neben der Fahrbahn liegen, etwa an Parkbuchten, wenn
+     sie auf derselben ebenen Fläche liegen wie die Fahrbahn.
+   - Je länger P1→P2, desto genauer; das Rechteck sollte die Zähllinie
+     einschließen.
+2. **Maße bestimmen:** *L* von P1 nach P2 entlang der Straße, *B* von P1
+   nach P4 quer.
+   - Genau: mit Maßband oder Messrad.
+   - Ungefähr: Miss ein Teil nach, das sich wiederholt, etwa eine
+     Parkbucht oder einen Fahrstreifen. Zähle dann, wie oft es zwischen die
+     Punkte passt. Im Bild: 3 Buchten zu 2,5 m ergeben L = 7,5 m, 2
+     Fahrstreifen zu 3 m ergeben B = 6 m.
+   - Für das Tempo zählt nur *L*: Ist *L* 10 % zu groß, zeigt hupometer
+     ein um 10 % zu hohes Tempo an (und mit `video.classify.mode = "length_m"`
+     um 10 % zu lange Fahrzeuge). *B* ändert das Tempo nicht. Wichtig ist,
+     dass P4 genau gegenüber P1 und P3 genau gegenüber P2 liegt.
+3. **Punkte klicken.** In der [Vorschau](#vorschau-starten) **Standbild**
+   drücken und **Alle löschen**. Dann P1, P2, P3, P4 in dieser Reihenfolge
+   ins Bild klicken und **Als Tempo-Punkte** drücken. Das schreibt
+   `image_points`. Danach **Standbild** wieder ausschalten.
+4. **Maße eintragen.** Im Feld „Einstellungen der Standortdatei“, Abschnitt
+   „Tempo“: erst `world_points` in derselben Reihenfolge wie die Klicks
+   speichern, X entlang der Straße, Y quer. Erst danach `enabled`
+   einschalten; ohne vier Punkte lehnt hupometer das ab. In der
+   Standortdatei sieht das für die Skizze so aus:
 
    ```toml
    [video.speed]
    enabled = true
-   image_points = [[0.10, 0.55], [0.90, 0.52], [0.93, 0.88], [0.07, 0.92]]
-   world_points = [[0.0, 6.0], [20.0, 6.0], [20.0, 0.0], [0.0, 0.0]]
+   image_points = [[0.278, 0.611], [0.778, 0.603], [0.756, 0.263], [0.307, 0.284]]
+   world_points = [[0, 0], [7.5, 0], [7.5, 6], [0, 6]]   # P1, P2, P3, P4
    road_axis = [1.0, 0.0]          # Fahrbahn verläuft entlang X
    ```
 
-5. **Prüfen.** Das grüne 1-m-Raster muss auf der Fahrbahn „liegen“: Die
-   Querlinien folgen Markierungen, die Abstände stimmen mit bekannten Maßen
-   überein (z. B. Leitlinien auf Landstraßen: 6 m Strich, 12 m Lücke; innerorts
-   abweichend). `hupometer check` gibt außerdem die Auflösung in
-   Pixel pro Meter an der Zähllinie aus. Unter 3 px/m wird es ungenau.
+5. **Prüfen.** Das grüne 1-m-Raster (dick alle 5 m) muss auf der Fahrbahn
+   „liegen“:
+   - Die Längslinien laufen auch außerhalb des Rechtecks parallel zum
+     Bordstein.
+   - Die Abstände stimmen mit bekannten Maßen überein, etwa mit einer
+     Parkbucht, die du nachgemessen hast, oder mit Leitlinien (auf
+     Landstraßen 6 m Strich, 12 m Lücke; innerorts abweichend).
+   - `hupometer check` gibt die Auflösung in Pixel pro Meter an der
+     Zähllinie aus. Unter 3 px/m wird es ungenau.
 6. **Testfahrten.** Fahre mehrmals in beiden Richtungen mit konstantem Tempo
    (Tempomat, GPS-Tacho-App) durch und vergleiche mit der Vorschau bzw. dem
    Terminal. Weicht die Messung systematisch ab, sind meist die Referenzpunkte
    ungenau (Maß oder Klick).
+
+Ohne vermessene Punkte schlägt die [Kalibrierung](kalibrierung.md) eine
+grobe Tempo-Kalibrierung aus der Länge der eingegebenen Autos vor. Ihre
+Ecken sind geschätzt: hupometer legt das Viereck zwischen die Bildzeilen,
+in denen die Autos fahren, waagerecht mittig zur Zähllinie, und nimmt 3 m
+Breite an. Die Querlinien des Rasters zeigen deshalb nicht unbedingt genau quer
+zur Straße; der Maßstab entlang der Straße stimmt ungefähr.
 
 Verwendet wird der **Aufstandspunkt** (Unterkante Mitte) jedes Objekts, und
 nur Beobachtungen, in denen das Objekt vollständig sichtbar ist (grüne Box).
@@ -216,6 +280,8 @@ classes = [
 Die Vorschau zeigt an jeder Spur die gemessene Größe, so findest du passende
 Grenzen. Ohne Kalibrierung nutzt du `mode = "area_px"` und legst die Grenzen
 in Pixeln fest. Das ist grob und hängt von der Entfernung zur Kamera ab.
+Einfacher geht es nach einer [Kalibrierung](kalibrierung.md): Dort ziehst du
+die Grenzen an den Größen deiner eingegebenen Fahrzeuge.
 
 ### Nachtmodus
 

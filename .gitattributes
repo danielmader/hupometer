@@ -1,0 +1,2 @@
+# Notebooks ohne Ausgaben committen (Filter einrichten: notebooks/ohne_ausgaben.py)
+*.ipynb filter=ohne-ausgaben

@@ -15,6 +15,16 @@ config/*.toml
 *.avi
 *.wav
 *.mkv
+# Ergebnisse von hupometer calibrate (Rohdaten enthalten Wege von Personen)
+kalibrierung-[0-9]*
+# Frühere Fassungen der Standortdatei (Einstellungen im Browser)
+.*.verlauf/
 
 # Lokale Claude-Code-Einstellungen
 .claude/settings.local.json
+
+# Notebooks: eigene Werte und Zwischenstände von Jupyter
+notebooks/lokal.toml
+.ipynb_checkpoints/
+# Erkennungsmodell: wird mit hupometer model-download geladen
+*.onnx

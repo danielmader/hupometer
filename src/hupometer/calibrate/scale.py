@@ -22,7 +22,7 @@ import numpy as np
 from ..config import Config
 from ..video.counter import VehicleCounter
 from ..video.geometry import GroundPlane, full_points, in_view, to_pixels
-from .labels import Matching, Pair
+from .labels import CLASS_OF_KIND, KIND_NAMES, Matching, Pair
 from .tune import with_changes
 
 #: Angenommene mittlere Länge eines Autos (m). Nachts liegen Scheinwerfer und
@@ -37,8 +37,6 @@ TOLERANCE = 0.1
 MIN_PER_CLASS = 3
 #: kürzeste halbe Kante des groben Trapezes (Pixel)
 MIN_EDGE_PX = 10
-#: Eingabetyp -> Klasse von hupometer
-CLASS_OF_KIND = {"rad": "zweirad", "motorrad": "zweirad", "auto": "pkw", "lkw_bus": "lkw_bus"}
 
 
 @dataclass
@@ -49,7 +47,7 @@ class Suggestion:
 
 @dataclass(frozen=True)
 class _CarSample:
-    x: float  # Schwerpunkt an der Zähllinie (px)
+    x: float  # Aufstandspunkt an der Zähllinie (px): dort misst ``length``
     y: float
     length: float  # m mit Kalibrierung, sonst px
     reference: float  # angenommene Länge (m)
@@ -72,10 +70,12 @@ def _sample(pair: Pair, ground: Optional[GroundPlane], pad: float) -> Optional[_
     # Nachts sind vorn und hinten nur zeitweise gleichzeitig sichtbar: die
     # größte Ausdehnung zählt, nicht die typische.
     length = float(np.percentile(lengths, 90) if pair.count.night else np.median(lengths))
+    # Höhe im Bild von der Unterkante wie die Länge, nicht von der Mitte des
+    # Rahmens: sonst läge der Maßstab auf Höhe der Karosserie
     at_line = min(tr.observations, key=lambda o: abs(o.t - pair.count.t))
-    x, y = at_line.det.centroid
-    cents = np.array([o.det.centroid for o in tr.observations])
-    slope = float(np.polyfit(cents[:, 0], cents[:, 1], 1)[0]) if np.ptp(cents[:, 0]) > 5 else 0.0
+    x, y = at_line.det.ground_point
+    feet = np.array([o.det.ground_point for o in tr.observations])
+    slope = float(np.polyfit(feet[:, 0], feet[:, 1], 1)[0]) if np.ptp(feet[:, 0]) > 5 else 0.0
     reference = CAR_LIGHTS_M if pair.count.night else CAR_LENGTH_M
     return _CarSample(float(x), float(y), length, reference, slope)
 
@@ -221,19 +221,30 @@ def _class_cuts(sizes: dict[str, list[float]], digits: int = 1) -> Optional[list
     return cuts if cuts[0] < cuts[1] else None
 
 
-def suggest_classes(config: Config, matching: Matching, size: Optional[tuple[int, int]]) -> Optional[Suggestion]:
-    """Klassen zweirad / pkw / lkw_bus mit Grenzen aus den Eingaben bei Tag:
-    nach Länge (m), wenn das Tempo kalibriert ist, sonst nach Fläche (px)."""
-    if size is None:
-        return None
+def labelled_sizes(config: Config, matching: Matching, size: tuple[int, int]) -> tuple[str, list[tuple[str, float]]]:
+    """Größe jedes eingegebenen Fahrzeugs, das hupometer bei Tag gezählt hat,
+    mit dem eingegebenen Typ: nach Länge (m), wenn das Tempo kalibriert ist,
+    sonst nach Fläche (px)."""
     mode = "length_m" if config.video.speed.enabled else "area_px"
     measure = VehicleCounter(
         in_view(with_changes(config, {"video.classify.mode": mode}).video), *size, wall_clock=float
     )
+    points = [
+        (p.label.kind, measure.estimate_size(p.count.track.observations))
+        for p in matching.pairs
+        if not p.count.night and p.count.track is not None
+    ]
+    return mode, points
+
+
+def suggest_classes(config: Config, matching: Matching, size: Optional[tuple[int, int]]) -> Optional[Suggestion]:
+    """Klassen zweirad / pkw / lkw_bus mit Grenzen aus den Eingaben bei Tag."""
+    if size is None:
+        return None
+    mode, points = labelled_sizes(config, matching, size)
     sizes: dict[str, list[float]] = {"zweirad": [], "pkw": [], "lkw_bus": []}
-    for p in matching.pairs:
-        if not p.count.night and p.count.track is not None:
-            sizes[CLASS_OF_KIND[p.label.kind]].append(measure.estimate_size(p.count.track.observations))
+    for kind, value in points:
+        sizes[CLASS_OF_KIND[kind]].append(value)
     digits = 1 if mode == "length_m" else 0
     cuts = _class_cuts(sizes, digits)
     if cuts is None:
@@ -249,3 +260,32 @@ def suggest_classes(config: Config, matching: Matching, size: Optional[tuple[int
         f"Klassengrenzen aus {sum(map(len, sizes.values()))} Fahrzeugen bei Tag: "
         f"zweirad bis {cuts[0]:.{digits}f} {unit}, pkw bis {cuts[1]:.{digits}f} {unit}.",
     )
+
+
+def class_editor(
+    config: Config, matching: Matching, size: Optional[tuple[int, int]], suggestion: Optional[Suggestion]
+) -> Optional[dict[str, Any]]:
+    """Daten für die Klassengrenzen im Browser: Größe und Typ jedes
+    eingegebenen Fahrzeugs bei Tag, dazu die vorgeschlagenen Grenzen oder
+    die bisherigen, wenn sie zur selben Größe passen."""
+    if size is None:
+        return None
+    mode, points = labelled_sizes(config, matching, size)
+    if not points:
+        return None
+    limits: Optional[list[float]] = None
+    if suggestion is not None:
+        limits = [c["max"] for c in suggestion.changes["video.classify.classes"][:2]]
+    else:
+        c = config.video.classify
+        if c.mode == mode and [k.name for k in c.classes] == ["zweirad", "pkw", "lkw_bus"]:
+            limits = [m for m in (c.classes[0].max, c.classes[1].max) if m is not None] or None
+    return {
+        "mode": mode,
+        "unit": "m" if mode == "length_m" else "px",
+        "digits": 1 if mode == "length_m" else 0,
+        "points": [[kind, round(value, 3)] for kind, value in points],
+        "limits": limits,
+        "names": KIND_NAMES,
+        "class_of": CLASS_OF_KIND,
+    }

@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 430" font-family="DejaVu Sans, Arial, sans-serif" font-size="14">
+  <title>Tempo-Punkte: Rechteck am Boden im Kamerabild und von oben</title>
+  <rect width="900" height="430" fill="#ffffff"/>
+
+  <!-- ===================== Kamerabild ===================== -->
+  <text x="20" y="22" font-size="16" font-weight="bold" fill="#222">Kamerabild (Standbild in der Vorschau)</text>
+  <clipPath id="frame"><rect x="20" y="34" width="540" height="380"/></clipPath>
+  <g clip-path="url(#frame)">
+    <rect x="20" y="34" width="540" height="380" fill="#d9d9d4"/>
+    <!-- Häuser und Gehweg hinten -->
+    <rect x="20" y="34" width="540" height="80" fill="#c7c2b8"/>
+    <polygon points="20,114 560,104 560,128 20,146" fill="#bdb8ad"/>
+    <!-- Fahrbahn -->
+    <polygon points="20,146 560,128 560,262 20,268" fill="#8f9399"/>
+    <line x1="20" y1="207" x2="560" y2="195" stroke="#ffffff" stroke-width="3" stroke-dasharray="26 22"/>
+    <!-- Parkplatz vorn mit Buchten -->
+    <polygon points="20,268 560,262 560,414 20,414" fill="#a7aaae"/>
+    <g stroke="#ffffff" stroke-width="3">
+      <line x1="20" y1="268" x2="560" y2="262"/>
+      <line x1="80" y1="267" x2="58" y2="414"/>
+      <line x1="170" y1="266" x2="160" y2="414"/>
+      <line x1="260" y1="265" x2="262" y2="414"/>
+      <line x1="350" y1="264" x2="364" y2="414"/>
+      <line x1="440" y1="263" x2="466" y2="414"/>
+      <line x1="530" y1="262" x2="568" y2="414"/>
+    </g>
+    <!-- ein Auto auf der Fahrbahn -->
+    <rect x="34" y="222" width="92" height="32" rx="9" fill="#3b5b8c"/>
+    <rect x="52" y="226" width="22" height="24" rx="3" fill="#a9c1e0"/>
+    <rect x="86" y="226" width="22" height="24" rx="3" fill="#a9c1e0"/>
+    <!-- Zähllinie -->
+    <line x1="300" y1="110" x2="300" y2="300" stroke="#d62020" stroke-width="3"/>
+    <text x="306" y="300" font-size="12" fill="#d62020">Zähllinie</text>
+  </g>
+  <rect x="20" y="34" width="540" height="380" fill="none" stroke="#555" stroke-width="1.5"/>
+
+  <!-- Rechteck am Boden: P1 nah links, P2 nah rechts, P3 fern rechts, P4 fern links -->
+  <polygon points="170,266 440,263 428,134 186,142" fill="#f2c200" fill-opacity="0.18" stroke="#e0a800" stroke-width="3"/>
+  <g fill="#f2c200" stroke="#7a5c00" stroke-width="1.5">
+    <circle cx="170" cy="266" r="6"/>
+    <circle cx="440" cy="263" r="6"/>
+    <circle cx="428" cy="134" r="6"/>
+    <circle cx="186" cy="142" r="6"/>
+  </g>
+  <g font-weight="bold" fill="#222">
+    <rect x="128" y="276" width="34" height="22" fill="#f2c200"/><text x="134" y="292">P1</text>
+    <rect x="448" y="272" width="34" height="22" fill="#f2c200"/><text x="454" y="288">P2</text>
+    <rect x="436" y="112" width="34" height="22" fill="#f2c200"/><text x="442" y="128">P3</text>
+    <rect x="144" y="112" width="34" height="22" fill="#f2c200"/><text x="150" y="128">P4</text>
+  </g>
+  <!-- Maße -->
+  <g stroke="#1a1a1a" stroke-width="2" fill="none">
+    <line x1="172" y1="330" x2="438" y2="327" marker-start="url(#pfeil)" marker-end="url(#pfeil)"/>
+    <line x1="172" y1="266" x2="172" y2="336" stroke-dasharray="3 3" stroke-width="1"/>
+    <line x1="440" y1="263" x2="440" y2="333" stroke-dasharray="3 3" stroke-width="1"/>
+  </g>
+  <rect x="186" y="340" width="240" height="40" fill="#ffffff" fill-opacity="0.9"/>
+  <text x="196" y="357" fill="#111">L entlang der Straße</text>
+  <text x="196" y="374" fill="#111" font-size="12">hier: 3 Buchten × 2,5 m = 7,5 m</text>
+  <line x1="182" y1="258" x2="194" y2="150" stroke="#1a1a1a" stroke-width="2" marker-start="url(#pfeil)" marker-end="url(#pfeil)"/>
+  <rect x="36" y="150" width="140" height="40" fill="#ffffff" fill-opacity="0.9"/>
+  <text x="44" y="167" fill="#111">B quer</text>
+  <text x="44" y="184" fill="#111" font-size="12">hier: 2 × 3 m = 6 m</text>
+
+  <!-- ===================== Von oben ===================== -->
+  <text x="600" y="22" font-size="16" font-weight="bold" fill="#222">Dieselben Punkte von oben</text>
+  <text x="600" y="42" font-size="12" fill="#444">(world_points in Metern)</text>
+  <rect x="640" y="90" width="210" height="168" fill="#f2c200" fill-opacity="0.18" stroke="#e0a800" stroke-width="3"/>
+  <!-- Achsen -->
+  <g stroke="#1a1a1a" stroke-width="2">
+    <line x1="640" y1="300" x2="760" y2="300" marker-end="url(#pfeil)"/>
+    <line x1="610" y1="258" x2="610" y2="150" marker-end="url(#pfeil)"/>
+  </g>
+  <text x="640" y="320" fill="#111" font-size="12">X entlang der Straße</text>
+  <text x="604" y="140" fill="#111" font-size="12">Y quer</text>
+  <g fill="#f2c200" stroke="#7a5c00" stroke-width="1.5">
+    <circle cx="640" cy="258" r="6"/>
+    <circle cx="850" cy="258" r="6"/>
+    <circle cx="850" cy="90" r="6"/>
+    <circle cx="640" cy="90" r="6"/>
+  </g>
+  <g fill="#111" font-size="13">
+    <text x="646" y="280"><tspan font-weight="bold">P1</tspan> [0, 0]</text>
+    <text x="772" y="280"><tspan font-weight="bold">P2</tspan> [L, 0]</text>
+    <text x="772" y="78"><tspan font-weight="bold">P3</tspan> [L, B]</text>
+    <text x="640" y="78"><tspan font-weight="bold">P4</tspan> [0, B]</text>
+  </g>
+  <text x="600" y="358" fill="#111" font-size="13">Reihenfolge der Klicks = Reihenfolge</text>
+  <text x="600" y="376" fill="#111" font-size="13">der world_points:</text>
+  <text x="600" y="400" fill="#7a3d00" font-size="12" font-family="DejaVu Sans Mono, monospace">[[0, 0], [7.5, 0], [7.5, 6], [0, 6]]</text>
+
+  <defs>
+    <marker id="pfeil" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1a1a1a"/>
+    </marker>
+  </defs>
+</svg>

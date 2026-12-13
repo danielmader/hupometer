@@ -24,17 +24,18 @@ from typing import Any, Optional, Protocol
 
 import numpy as np
 
-from ..config import Config, ConfigError
+from ..config import DETECTOR_METHODS, Config, ConfigError, ModelError, uses_model
 from ..events import VehicleEvent
 from ..video.detector import Detection
 from ..video.geometry import in_view
+from ..video.model import ModelDetector
 from ..video.night import Spot
 from ..video.pipeline import VideoPipeline
 from ..video.source import Frame, VideoSource
 from . import report
-from .labels import Count, Label, label_for_key
+from .labels import KIND_NAMES, Count, Label, Matching, label_for_key
 from .replay import AREA_FLOOR, Dataset, FrameData, Recorder
-from .scale import MIN_CARS, MIN_PER_CLASS, Suggestion, suggest_classes, suggest_speed
+from .scale import MIN_CARS, MIN_PER_CLASS, Suggestion, class_editor, suggest_classes, suggest_speed
 from .tune import Recording, TuneResult, coverage_notes, evaluate_all, get, search_space, tune, with_changes
 
 log = logging.getLogger(__name__)
@@ -47,6 +48,8 @@ MAX_MINUTES = 30.0
 #: Höchstens so lange nach der Aufnahme bleiben die Bilder für den Abspieler
 #: im Arbeitsspeicher, wenn niemand die Auswertung startet (Daniel, 2026-12-12)
 HOLD_HOURS = 12.0
+#: Nach so vielen Bildern bei Tag entscheidet sich, ob das Modell zu langsam ist
+SPEED_PROBE_FRAMES = 30
 #: Löschen im Abspieler trifft die nächste Eingabe in diesem Abstand
 REMOVE_WINDOW_S = 2.0
 #: Die Seite rundet Videozeiten auf 0,01 s; so weit außerhalb gilt noch als Rand
@@ -149,6 +152,12 @@ class Result:
     text: str
     toml: str
     files: list[Path] = field(default_factory=list)
+    #: vorgeschlagene Änderungen: Einstellung -> (bisher, neu)
+    changes: dict[str, tuple[Any, Any]] = field(default_factory=dict)
+    #: Daten für die Klassengrenzen im Browser (``scale.class_editor``)
+    classes: Optional[dict[str, Any]] = None
+    #: Zeitpunkt der Sitzung, für den Verlauf der Standortdatei
+    stamp: str = ""
 
 
 class CalibrationSession:
@@ -177,6 +186,8 @@ class CalibrationSession:
         self.result: Optional[Result] = None
         self.started: Optional[datetime] = None
         self._t0: Optional[float] = None
+        #: Ende der Lernphase (Bildzeit); Eingaben davor zählen nicht
+        self._capture_t: Optional[float] = None
         self._t_now: Optional[float] = None
         self._pipe: Optional[VideoPipeline] = None
         #: wann der Abspieler die Bilder spätestens löscht
@@ -200,8 +211,11 @@ class CalibrationSession:
             self._t_now = t
             self.recorder(image, detections, pipe)
             self.buffer.add(t, image)
+            # auch mit dem Modell erst nach der Lernphase: Die Bewegungserkennung,
+            # mit der verglichen wird, sieht vorher nichts
             if self.state == "warmup" and not pipe.detector.warming_up:
                 self.state = "capture"
+                self._capture_t = t
             if self.buffer.full and not self.stop_capture.is_set():
                 note = f"Aufnahme nach {(t - self._t0) / 60:.1f} min beendet: Bildpuffer voll ({self.buffer.nbytes / 2**20:.0f} MB)."
                 log.warning(note)
@@ -358,14 +372,28 @@ class CalibrationSession:
         # die gepufferten Bilder sind schon zugeschnitten
         cfg = in_view(cfg)
         rec = Recorder(cfg, self.recorder.levels)
-        pipe = VideoPipeline(cfg, lambda _ev: None, threading.Event(), source=BufferSource(self.buffer), frame_hook=rec)
+        interval = self._frame_interval()
+        # nur wenn die Variante zum Modell wechselt; ein konfiguriertes Modell lief live schon in diesem Takt
+        switches = uses_model(cfg.detector.method) and not uses_model(self.config.video.detector.method)
+        probe = SpeedProbe(rec, interval) if switches and interval > 0 else None
+        pipe = VideoPipeline(
+            cfg, lambda _ev: None, threading.Event(), source=BufferSource(self.buffer), frame_hook=probe or rec
+        )
         pipe.run()
-        return Dataset(rec.frames, rec.size, changes, control, rec.area_floor)
+        data = Dataset(rec.frames, rec.size, changes, control, rec.area_floor)
+        if probe is not None and probe.slow:
+            data.too_slow = True
+            self.notes.append(
+                f"Erkennungsmodell zu langsam ({DETECTOR_METHODS[cfg.detector.method]}): "
+                f"{probe.seconds * 1000:.0f} ms je Bild bei Tag, die Aufnahme hatte "
+                f"{interval * 1000:.0f} ms je Bild; nach {len(rec.frames)} Bildern abgebrochen."
+            )
+        return data
 
     def analyse(self) -> Result:
         with self.lock:
             self.state = "analyse"
-            labels = list(self.labels)
+        labels = self.counted_labels()
         try:
             live = Dataset(self.recorder.frames, self.recorder.size, area_floor=self.recorder.area_floor)
             datasets = [live, *self._replays()]
@@ -383,6 +411,46 @@ class CalibrationSession:
         self.state = "done"
         return result
 
+    def _runs(self) -> list[dict[str, Any]]:
+        """Einstellungen der erneuten Auswertungen, zuerst die Kontrolle
+        (unverändert), dann die anderen Erkennungen. Mit dem Erkennungsmodell
+        allein wirkt das Hintergrundmodell nur nachts; ohne Nachtbilder
+        entfallen dann seine Varianten."""
+        v = self.config.video
+        runs: list[dict[str, Any]] = [{}]
+        if v.detector.method != "model" or any(f.night for f in self.recorder.frames):
+            runs += [
+                {"video.detector.var_threshold": round(v.detector.var_threshold * f, 1)} for f in VAR_THRESHOLD_FACTORS
+            ]
+        others = [{"video.detector.method": m} for m in DETECTOR_METHODS if m != v.detector.method]
+        if uses_model(v.detector.method):
+            return runs + others  # das Modell lief schon live
+        try:
+            # vorab laden: Scheitert erst die erneute Auswertung, entfielen alle
+            ModelDetector(with_changes(self.config, {"video.detector.method": "model"}).video.model, [])
+        except (ConfigError, ModelError) as e:
+            self.notes.append(f"Erkennungsmodell nicht verglichen (für Pi 4/5 oder PC): {e}")
+            return runs
+        return runs + others
+
+    def _frame_interval(self) -> float:
+        """Mittlerer Abstand der aufgenommenen Bilder (Sekunden), 0 ohne Bilder."""
+        frames = self.recorder.frames
+        return (frames[-1].t - frames[0].t) / (len(frames) - 1) if len(frames) > 1 else 0.0
+
+    def counted_labels(self) -> list[Label]:
+        """Eingaben ab dem Ende der Lernphase. Davor erkennt die Bewegung
+        nichts; Eingaben aus dem Abspieler in dieser Zeit wären für jede
+        Einstellung verpasst und verzerrten den Vergleich mit dem Modell."""
+        with self.lock:
+            start = self._capture_t
+            labels = list(self.labels)
+        kept = [lb for lb in labels if start is not None and lb.t >= start]
+        if len(kept) < len(labels):
+            ended = "" if start is not None else " (sie endete nicht vor dem Ende der Aufnahme)"
+            self.notes.append(f"{len(labels) - len(kept)} Eingaben aus der Lernphase am Anfang nicht gewertet{ended}.")
+        return kept
+
     def _replays(self) -> list[Dataset]:
         """Kontrolle und Varianten; danach wird der Bildpuffer gelöscht.
         Scheitert eine, entfallen alle: Varianten ohne Kontrolle wären nicht
@@ -390,16 +458,12 @@ class CalibrationSession:
         if not self.replay or self.buffer.closed:
             self.buffer.clear()
             return []
-        base = self.config.video.detector.var_threshold
-        runs = [None, *VAR_THRESHOLD_FACTORS]  # zuerst die Kontrolle mit unveränderten Einstellungen
+        runs = self._runs()
         found: list[Dataset] = []
         try:
-            for i, f in enumerate(runs, start=1):
+            for i, changes in enumerate(runs, start=1):
                 self.progress = f"Bilder erneut auswerten ({i}/{len(runs)}) …"
-                if f is None:
-                    found.append(self._replay({}, control=True))
-                else:
-                    found.append(self._replay({"video.detector.var_threshold": round(base * f, 1)}))
+                found.append(self._replay(changes, control=not changes))
         except Exception as e:
             log.exception("Erneute Auswertung abgebrochen")
             self.notes.append(f"Erneute Auswertung abgebrochen ({e!r}); nur die Live-Daten ausgewertet.")
@@ -408,6 +472,41 @@ class CalibrationSession:
             self.buffer.clear()
             log.info("Bildpuffer der Kalibrierung gelöscht.")
         return found
+
+
+def _clock() -> float:
+    return time.monotonic()
+
+
+class SpeedProbe:
+    """``frame_hook``-Hülle für die erneute Auswertung mit dem Modell: misst
+    bei Tag die Zeit je Bild (Lesen, Bewegung, Modell) und bricht ab, sobald
+    sie im Mittel über ``limit`` Sekunden liegt. Dann sähe das Modell im
+    Betrieb weniger Bilder als bei der Aufnahme."""
+
+    def __init__(self, hook: Any, limit: float):
+        self.hook = hook
+        self.limit = limit
+        self.total = 0.0
+        self.n = 0
+        self.slow = False
+        self._last: Optional[float] = None
+
+    @property
+    def seconds(self) -> float:
+        return self.total / self.n if self.n else 0.0
+
+    def __call__(self, image: np.ndarray, detections: list[Detection], pipe: VideoPipeline) -> None:
+        now = _clock()
+        assert pipe.counter is not None
+        if self._last is not None and not pipe.counter.night_mode:
+            self.total += now - self._last
+            self.n += 1
+        self.hook(image, detections, pipe)
+        if self.n >= SPEED_PROBE_FRAMES and self.seconds > self.limit:
+            self.slow = True
+            pipe.stop.set()
+        self._last = _clock()
 
 
 def _describe(rec: Recording) -> list[str]:
@@ -453,6 +552,7 @@ def analyse(
         lines = [f"Kalibrierung {stamp}, {_describe(recordings[0])[0]}", *notes, "", "Eingaben:"]
         lines += report.label_summary(recordings[0].labels, names)
     changes: dict[str, tuple[Any, Any]] = {}
+    editor: Optional[dict[str, Any]] = None
     # Ohne Eingaben wäre jede Zählung einer Sitzung ein Fehler
     keep = [i for i, r in enumerate(recordings) if r.labels]
     silent = [f"{r.name}: keine Eingaben, nicht abgestimmt." for r in recordings if not r.labels]
@@ -462,7 +562,7 @@ def analyse(
     recordings = groups[0]
     if keep:
         tuned = tune(config, groups)
-        found, changes = _suggestions(config, tuned)
+        found, changes, editor = _suggestions(config, tuned)
         coverage = coverage_notes(config, [r.data for r in recordings])
         if joint:
             lags = ", ".join(f"{r.name} {p.lag:.1f} s" for r, p in zip(recordings, tuned.after.parts, strict=True))
@@ -480,8 +580,11 @@ def analyse(
                 lines += [f"{title}, alle zusammen:", *report.matching_table(ev.matching, names), ""]
             elif not joint:
                 lines += [f"{title}:", *report.matching_table(ev.matching, names), ""]
+        if len(tuned.variants) > 1:
+            lines += [*report.variant_lines(tuned.variants, "live" if save else "Rohdaten"), ""]
         lines += [
             *found,
+            *lost_kinds(tuned.before.matching, tuned.after.matching),
             "",
             "Geänderte Einstellungen:" if changes else "Keine Änderung nötig.",
             *(f"  {p}: {report.short(o)} -> {report.short(n)}" for p, (o, n) in changes.items()),
@@ -499,12 +602,32 @@ def analyse(
     )
     files[0].write_text(text + "\n", "utf-8")
     files[1].write_text(toml, "utf-8")
-    return Result(text, toml, files)
+    return Result(text, toml, files, changes, editor, stamp)
 
 
-def _suggestions(config: Config, tuned: TuneResult) -> tuple[list[str], dict[str, tuple[Any, Any]]]:
-    """Tempo-Maßstab und Klassen auf Basis der abgestimmten Einstellungen.
-    Alle Sitzungen haben dieselbe Bildgröße (``check_joint``)."""
+def lost_kinds(before: Matching, after: Matching) -> list[str]:
+    """Warnung je Typ, den die vorgeschlagenen Einstellungen höchstens noch
+    halb so oft erkennen wie die bisherigen (z. B. Fahrräder unter einer
+    größeren Mindestfläche)."""
+    notes = []
+    for kind, name in KIND_NAMES.items():
+        was = sum(p.label.kind == kind for p in before.pairs)
+        now = sum(p.label.kind == kind for p in after.pairs)
+        if was >= 2 and now <= was / 2:
+            notes.append(
+                f"Achtung: {name} erkennt hupometer mit den vorgeschlagenen Einstellungen {now} statt {was} Mal. "
+                "Im Browser lassen sich einzelne Änderungen abwählen."
+            )
+    return notes
+
+
+def _suggestions(
+    config: Config, tuned: TuneResult
+) -> tuple[list[str], dict[str, tuple[Any, Any]], Optional[dict[str, Any]]]:
+    """Tempo-Maßstab auf Basis der abgestimmten Einstellungen, Klassen auf
+    Basis der bisherigen mit dem Tempo-Maßstab: Die Abstimmung kann kleine
+    Fahrzeuge verlieren (größere Mindestfläche), ihre Größe braucht es für die
+    Grenzen trotzdem. Alle Sitzungen haben dieselbe Bildgröße (``check_joint``)."""
     size = tuned.recordings[0].data.size
     notes: list[str] = []
     final = tuned.config
@@ -522,16 +645,24 @@ def _suggestions(config: Config, tuned: TuneResult) -> tuple[list[str], dict[str
         speed = None
         notes.append(f"Tempo: Vorschlag nicht möglich ({e}).")
     classes: Optional[Suggestion] = None
+    editor: Optional[dict[str, Any]] = None
     try:
-        classes = suggest_classes(final, evaluate_all(final, tuned.recordings).matching, size)
-        if classes is None:
-            notes.append(
-                f"Klassen: kein Vorschlag – zu wenige markierte Fahrzeuge je Typ bei Tag (je mindestens "
-                f"{MIN_PER_CLASS}), oder die Typen sind nach Größe nicht zu trennen."
-            )
+        if final.video.detector.method == "model":
+            notes.append("Klassen: bei Tag vom Erkennungsmodell (video.model), daher keine Grenzen nach Größe.")
         else:
-            notes.append("Klassen: " + classes.note)
-            final = with_changes(final, classes.changes)
+            # gemessen mit den Einstellungen des Nutzers samt Tempo-Vorschlag, nicht mit den getunten
+            measured = with_changes(config, speed.changes) if speed is not None and speed.changes else config
+            matching = evaluate_all(measured, tuned.recordings).matching
+            classes = suggest_classes(measured, matching, size)
+            if classes is None:
+                notes.append(
+                    f"Klassen: kein Vorschlag – zu wenige markierte Fahrzeuge je Typ bei Tag (je mindestens "
+                    f"{MIN_PER_CLASS}), oder die Typen sind nach Größe nicht zu trennen."
+                )
+            else:
+                notes.append("Klassen: " + classes.note)
+                final = with_changes(final, classes.changes)
+            editor = class_editor(measured, matching, size, classes)
     except (ValueError, ConfigError) as e:
         log.exception("Klassen-Vorschlag gescheitert")
         classes = None
@@ -541,7 +672,7 @@ def _suggestions(config: Config, tuned: TuneResult) -> tuple[list[str], dict[str
         old, new = get(config, path), get(final, path)
         if old != new:
             changes[path] = (old, new)
-    return notes, {p: (_plain(o), _plain(n)) for p, (o, n) in changes.items()}
+    return notes, {p: (_plain(o), _plain(n)) for p, (o, n) in changes.items()}, editor
 
 
 def _plain(value: Any) -> Any:
@@ -570,7 +701,7 @@ def save_data(path: Path, config: Config, labels: list[Label], data: Dataset) ->
             {
                 "t": f.t,
                 "n": f.night,
-                "b": [[d.x, d.y, d.w, d.h, d.area] for d in f.blobs],
+                "b": [[d.x, d.y, d.w, d.h, d.area, *([d.label] if d.label else [])] for d in f.blobs],
                 "s": {str(k): [list(s) for s in v] for k, v in f.spots.items()},
             }
             for f in data.frames
@@ -594,6 +725,7 @@ def check_joint(configs: Sequence[Config], datasets: Sequence[Dataset]) -> None:
             ("Drehung (video.rotate)", v.rotate, first.rotate),
             ("Spiegelung", (v.flip_horizontal, v.flip_vertical), (first.flip_horizontal, first.flip_vertical)),
             ("Zuschnitt (video.crop)", v.crop, first.crop),
+            ("Erkennung (video.detector.method)", v.detector.method, first.detector.method),
         ):
             if a != b:
                 raise ValueError(f"{what} unterscheidet sich zwischen den Sitzungen")
@@ -618,7 +750,7 @@ def load_data(path: Path) -> tuple[dict[str, Any], list[Label], Dataset]:
         FrameData(
             f["t"],
             f["n"],
-            [Detection(*b[:4], float(b[4])) for b in f["b"]],
+            [Detection(*b[:4], area=float(b[4]), label=b[5] if len(b) > 5 else "") for b in f["b"]],
             {int(k): [Spot(*s) for s in v] for k, v in f["s"].items()},
         )
         for f in doc["frames"]

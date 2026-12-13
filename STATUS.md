@@ -1,6 +1,6 @@
 # Stand
 
-Stand: 2026-12-12
+Stand: 2026-12-13
 
 ## Erledigt
 
@@ -10,11 +10,11 @@ Stand: 2026-12-12
 - README aufgeteilt: Überblick im README, Anleitungen in `docs/`.
 - Lizenz (MIT), CHANGELOG, CI (ruff, pytest mit aktuellen Versionen und mit
   den Bookworm-Versionen), `uv.lock`.
-- 128 Tests laufen am PC grün, mit Python 3.13 und mit Python 3.11,
+- 249 Tests laufen am PC grün, mit Python 3.13 und mit Python 3.11,
   numpy 1.24.0, OpenCV 4.6.0.
 - Auf GitHub als öffentliches Repo `danielmader/hupometer` (Daniel hat es am
-  2026-12-12 veröffentlicht), Arbeit direkt auf `main` (Daniel, 2026-12-11:
-  vorerst kein `testing`). Version 0.2.0 mit Tag `v0.2.0` und Release.
+  2026-12-12 veröffentlicht). Bis 0.2.0 Arbeit direkt auf `main`; seit
+  dem Erkennungsmodell auf dem Zweig `testing` (Daniel, 2026-12-12). Version 0.2.0 mit Tag `v0.2.0` und Release.
   Regelsätze für `main` (2026-12-12): kein Force-Push, kein Löschen, für
   alle; Pull Request mit grüner CI (`lint`, `test`, `test-oldest`) und
   lineare Historie, Admins dürfen direkt pushen.
@@ -63,6 +63,17 @@ Stand: 2026-12-12
   Übereinstimmung 71 %, mit den vorgeschlagenen Einstellungen 77 %. Nach
   rechts zählte hupometer nur 6 von 12 eingegebenen Fahrzeugen (darunter
   4 Fahrräder). Die Sitzung ist für Aussagen zu kurz.
+- 15-Minuten-Kalibrierung an der DICOTA (2026-12-12 15:25, Tag, 100
+  Eingaben, Daniel im Abspieler): Übereinstimmung 81 %, mit den
+  Vorschlägen 84 %; „Typ richtig bei Tag“ nur 18 von 80 mit den
+  Standard-Größenklassen. Der Bericht der Sitzung selbst
+  (`TrafficCounting/test-daten/kalibrierung-2026-12-12-1525.txt`) ist
+  unvollständig: Die laufende Sitzung las die schon geänderte
+  `default.toml` mit `[video.model]` neu, und jede abgeänderte Einstellung
+  scheiterte an „Unbekannter Schlüssel“. Behoben (Standardwerte werden nur
+  einmal gelesen). Die Rohdaten sind mit `calibrate --data` neu
+  ausgewertet (`kalibrierung-2026-12-12-1719.txt`); die erneute Auswertung
+  der Bilder fehlt, die Bilder waren schon gelöscht.
 - Neue Tastenbelegung (Daniel, 2026-12-12): Zeigefinger auf Auto, Ziffern-
   oder Grundreihe, siehe `docs/kalibrierung.md`.
 - Erster Test mit der DICOTA am PC (2026-12-12, Tag, Standortdatei
@@ -74,14 +85,70 @@ Stand: 2026-12-12
   Überquerung in Fahrtrichtung. 20:28 hat damit 51 statt 53 Zählungen, und
   bei 478 s stimmt die Richtung jetzt (vorher „nach rechts“, das Auto fuhr
   nach links); 19:28 und 19:48 unverändert.
+- Erkennungsmodell YOLOX-nano (`src/hupometer/video/model.py`,
+  `docs/modell.md`; Daniel, 2026-12-12: YOLOX-nano, Download mit
+  Prüfsumme, nachts Lichter wie bisher, automatischer Vergleich in der
+  Kalibrierung). Geprüft: Dekodierung am Beispielbild von YOLOX mit
+  OpenCV 4.6 und 5.1 gleich (Auto und Fahrrad an den Stellen der
+  YOLOX-Demo); `hupometer run` mit dem echten Modell an einem synthetischen
+  Video, in dem das Auto aus diesem Bild zweimal durchs Bild fährt: 2
+  Zählungen, je Richtung eine. Zeit je Bild am PC (Ryzen 7 4750U): 10,5 ms
+  mit OpenCV 5.1, 37 ms mit 4.6.
+- Standortdatei im Browser (Daniel, 2026-12-13: befüllen und zurücksetzen
+  ohne Editor, Erkennung umschalten): Feld „Einstellungen“ in Vorschau und
+  Kalibrierung (`tools/settings.py`), jeder Wert aus `default.toml` mit
+  seinem Kommentar als Hilfe; ändern, Standard, Verlauf der letzten 30
+  Fassungen, alles zurücksetzen außer Ort, Kamera, Mikrofon, Datenbank,
+  Modelldatei (`tools/site_file.py`). Der Bericht der Kalibrierung übernimmt angehakte
+  Änderungen und Klassengrenzen, die man an den Größen der eingegebenen
+  Fahrzeuge zieht; `calibrate --data` öffnet dieselbe Seite. Klassengrenzen
+  misst hupometer jetzt mit den bisherigen Einstellungen. An der Sitzung vom
+  2026-12-12 15:25 (`--data`; Daniel, 2026-12-13: die Kamera steht seitdem
+  vermutlich anders, die Daten passen nicht mehr zur jetzigen Ansicht): Vorschlag `zweirad` bis 1,9 m, `pkw` bis
+  8,9 m, Typ richtig bei 78 von 80 Fahrzeugen (mit den bisherigen Grenzen 18);
+  die Warnung nennt Fahrräder 1 statt 3. Seiten mit Firefox headless
+  angesehen; Ziehen der Grenzen und Klicks nicht automatisch geprüft.
+  Vier Reviews mit frischem Kontext, alle Punkte behoben (u. a. Verlauf
+  übersteht Stromausfall und zurückgestellte Uhr, fsync vor dem Ersetzen).
+  Die Änderungen am Skript des Felds danach (offene Eingaben, Enter,
+  Scrollen) sind nicht im Browser angesehen.
+- Notebook `notebooks/labor.ipynb` (Daniel, 2026-12-12: die beiden Notebooks
+  außerhalb des Repos, `playground.ipynb` und `howto-tflite.ipynb`, mit dem
+  Modell zusammenführen und ins Repo nehmen). Das TFLite-Howto ist durch
+  YOLOX über hupometer ersetzt. Die beiden alten Notebooks liegen seit
+  2026-12-13 in `../archiv/` (Daniel). Am PC ohne die Zellen mit Tag `hardware`
+  mit nbclient ausgeführt, einmal mit dem Beispielbild von YOLOX und einmal
+  mit Daniels Foto: In der Szene mit 3 Autos, einem gelben Fußgänger und
+  einem Schatten zählte die Bewegungserkennung 4 (den Fußgänger mit), das
+  Modell 3. Die Zellen für Webcam und Mikrofon sind aus dem alten Notebook
+  übernommen und in der neuen Fassung nicht ausgeführt. Ausgaben hält der
+  Git-Filter `ohne-ausgaben` aus den Commits (`notebooks/ohne_ausgaben.py`);
+  in Daniels Klon ist er eingerichtet (2026-12-12).
 - 15-Minuten-Auswertung als Video: `TrafficCounting/aufnahmen/auswertung-2026-12-11-2028.mp4`
   (Werkzeug außerhalb des Repos; 53 Zählungen, Stichprobe stimmig).
 
+- Grobe Tempo-Kalibrierung (ohne vermessene Punkte): Das Raster lag auf
+  Höhe der Karosserie (Mitte der Rahmen), gemessen wurde die Länge aber an
+  der Unterkante; jetzt beides an der Unterkante (Daniel sah es am
+  2026-12-13 im Preview). In einer Testszene mit zwei Spuren maß ein Auto
+  auf der fernen Spur vorher 3,9 statt 4,5 m.
+- Dritte Erkennung `hybrid` (Bewegung zählt, Modell nennt den Typ) und
+  Umschalten der Erkennung in der Vorschau ohne Neustart, mit Zählungen je
+  Erkennung und Stunde (Daniel, 2026-12-13: Umschalter statt dreier
+  Erkennungen nebeneinander). Die Kalibrierung vergleicht alle drei. Nur
+  mit synthetischen Bildern und einem Ersatz für das Modell getestet; die
+  Seite der Vorschau nicht im Browser angesehen.
+- Anleitung zur Tempo-Kalibrierung in `docs/justage.md` mit Skizze
+  überarbeitet (Daniel, 2026-12-13: Raster aus der groben Kalibrierung sah
+  falsch aus). Daniel hat Punkte an drei Parkbuchten geschätzt
+  (L = 7,5 m, B = 6 m); ob das Tempo damit stimmt, zeigt erst eine
+  Testfahrt oder eine Kalibrierung mit Eingaben.
+
 ## Offen
 
-- `hupometer calibrate` ist nie mit Kamera und einem Menschen an den Knöpfen
-  gelaufen (am 2026-12-11 war die DICOTA nicht angesteckt). Getestet sind
-  Weboberfläche und Ablauf über HTTP mit einer Videodatei.
+- Das Erkennungsmodell ist nie an einer echten Straße gelaufen und auf
+  keinem Raspberry Pi gemessen. Ob es besser zählt als die
+  Bewegungserkennung, zeigt erst eine Kalibrierung mit Eingaben bei Tag.
 - Auf dem Pi 2 sind Speicherbedarf (15 min etwa 170 MB Bildpuffer, am PC
   gemessen; Obergrenze 400 MB) und Dauer der Auswertung nicht gemessen.
 - Nie auf einem echten Raspberry Pi 2 mit Kamera und Mikrofon gelaufen. Die
@@ -89,8 +156,23 @@ Stand: 2026-12-12
 - Nachtmodus nicht geprüft bei Regen (Spiegelungen auf nasser Fahrbahn) und
   in der Dämmerung (Umschaltschwellen `enter_below`/`leave_above` sind
   geschätzt, nicht an einer Aufnahme über den Sonnenuntergang gemessen).
+- Fahrräder am Fenster: Von 18 markierten Fahrrädern der Kalibrierung vom
+  2026-12-12 15:25 (alte Kameraansicht) zählte hupometer mit `min_area_px = 150` nur 3 (194–242 px
+  Fläche), mit dem Vorschlag 300 nur 1. Ursache nicht untersucht.
+- Bild in `docs/kalibrierung.md` (`docs/bilder/kalibrierung-bericht.png`)
+  zeigt den Bericht ohne Übernehmen und Klassengrenzen.
 
 ## Nächste Schritte
 
-1. Auf dem Pi installieren, `hupometer check` und `hupometer preview`
+1. Daniel kalibriert bei Tag mit Eingaben (auch Fahrräder) und übernimmt
+   Vorschlag und Klassengrenzen im Browser; der Bericht vergleicht dabei
+   Bewegung und Modell.
+2. Daniel probiert in der Vorschau die drei Erkennungen an seiner Straße
+   aus, je mindestens 10–15 Minuten (bei wenigen Fahrzeugen in 2 Minuten
+   ist der Zufall zu groß), und kalibriert mit Eingaben, damit der Bericht
+   sie mit Zahlen vergleicht.
+3. Daniel prüft das Raster mit seinen geschätzten Tempo-Punkten (ein Auto
+   sollte etwa 4–5 Kästchen lang sein) und vergleicht das Tempo mit einer
+   Testfahrt (`docs/justage.md`, „Geschwindigkeit kalibrieren“).
+4. Auf dem Pi installieren, `hupometer check` und `hupometer preview`
    ausführen, echte Bildrate messen.

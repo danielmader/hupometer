@@ -17,6 +17,24 @@ Für Jupyter-Notebooks zusätzlich Kernel und matplotlib installieren:
 uv sync --extra opencv --group notebook
 ```
 
+`notebooks/labor.ipynb` führt durch die Teile des Pakets: Geometrie an einem
+Foto, Bewegungserkennung und Erkennungsmodell an synthetischen Szenen, Webcam,
+Hupenerkennung, Statistik. Eigene Werte (Kamera, Mikrofon, Foto, Pfad des
+Modells) stehen in `notebooks/lokal.toml`, die nicht ins Repo kommt; das
+Notebook beschreibt sie.
+
+Ausgaben eines Notebooks können Kamerabilder enthalten und gehören nicht ins
+Repo. Ein Git-Filter nimmt sie beim Commit heraus; die Datei behält sie.
+Einmal je Klon einrichten:
+
+```bash
+git config filter.ohne-ausgaben.clean "python3 notebooks/ohne_ausgaben.py"
+git config filter.ohne-ausgaben.required true
+```
+
+Ohne Filter vor jedem Commit in VS Code *Clear All Outputs*.
+`tests/test_notebooks.py` lehnt ein Notebook mit Ausgaben ab.
+
 ## Offline-Abstimmung mit Aufnahmen
 
 Für die Parameterabstimmung am PC kannst du einmalig eine kurze
@@ -57,13 +75,14 @@ hupometer/
 ├── src/hupometer/
 │   ├── default.toml            ALLE Parameter mit Standardwerten
 │   ├── config.py               Laden, Mischen, Typprüfung, Plausibilität
-│   ├── cli.py                  Befehle run/preview/mic-test/check/report/show-config
+│   ├── cli.py                  Befehle run/preview/mic-test/calibrate/check/model-download/report/show-config
 │   ├── app.py                  Dauerbetrieb: Threads, Speichern, Signale
 │   ├── events.py               Ereignistypen (nur Zahlen)
 │   ├── timeutil.py             Intervallgrenzen in lokaler Zeit
 │   ├── video/
 │   │   ├── source.py           OpenCV/V4L2, Datei, picamera2
 │   │   ├── detector.py         Vorverarbeitung, MOG2, Konturen, Randprüfung
+│   │   ├── model.py            Erkennungsmodell YOLOX-nano (OpenCV DNN), Download
 │   │   ├── tracker.py          Zuordnung mit Bewegungsvorhersage
 │   │   ├── geometry.py         Linienkreuzung, Homographie
 │   │   ├── night.py            Nachtmodus: Lichter, Umschalten, Doppelzählungen
@@ -77,7 +96,7 @@ hupometer/
 │   │   ├── scale.py            Tempo-Maßstab aus Autolängen, Klassengrenzen
 │   │   ├── report.py           Bericht, Vorschlag als TOML
 │   │   ├── session.py          Ablauf, Bildpuffer im RAM, Rohdaten-Datei
-│   │   └── web.py              Weboberfläche mit Eingabeknöpfen
+│   │   └── web.py              Weboberfläche: Eingabe, Abspieler, Übernehmen, Klassengrenzen
 │   ├── audio/
 │   │   ├── source.py           arecord, WAV, Array
 │   │   ├── horn.py             Spektralmerkmale, Grundgeräusch, Ereignislogik
@@ -88,6 +107,8 @@ hupometer/
 │   │   └── report.py           Gruppierung, V85, CSV, Terminaltabelle
 │   └── tools/
 │       ├── preview_server.py   Browser-Vorschau (MJPEG, Klick-Koordinaten)
+│       ├── settings.py         Feld „Einstellungen“ für Vorschau und Kalibrierung
+│       ├── site_file.py        Standortdatei ändern: geprüft, mit Verlauf
 │       ├── mic_test.py         Pegel-/Merkmalsanzeige und Schwellenhinweise
 │       └── check.py            Systemprüfung
 └── tests/                      pytest, synthetische Szenen
@@ -98,12 +119,21 @@ hupometer/
 - **Neuer Parameter:** In `default.toml` mit Kommentar eintragen, Feld in der
   passenden Dataclass in `config.py` ergänzen, ggf. Prüfung in `validate()`.
   Fehlt einer der Schritte, schlägt das Laden mit klarer Meldung fehl.
+  Der Kommentar direkt über dem Schlüssel ist im Feld „Einstellungen“ der
+  Hilfetext. Eine feste Auswahl gehört zusätzlich in `CHOICES`, ein neuer
+  Abschnitt mit deutscher Überschrift in `GROUPS` (beide in
+  `tools/settings.py`).
 - **Neue Bildquelle** (z. B. RTSP-Kamera mit eigenem Backend): Klasse von
   `VideoSource` ableiten, in `create_source()` eintragen.
 - **Neue Audioquelle** (z. B. sounddevice): Klasse von `AudioSource` ableiten.
 - **Andere Erkennung** (z. B. ein neuronales Netz auf einem Pi 5 mit
-  AI-HAT): Ersatz für `MotionDetector.detect()`. Tracker, Zählung, Tempo und
-  Statistik bleiben unverändert, solange `Detection`-Objekte geliefert werden.
+  AI-HAT): Vorbild ist `ModelDetector` in `video/model.py`, eingebunden in
+  `VideoPipeline.process_frame()` über `video.detector.method`; den Namen
+  für Meldungen und die Vorschau trägt `DETECTOR_METHODS` in `config.py`
+  ein, `uses_model()` sagt, ob sie das Modell braucht. Tracker,
+  Zählung, Tempo und Statistik bleiben unverändert, solange
+  `Detection`-Objekte geliefert werden; `Detection.label` trägt eine Klasse
+  aus `[video.classify]`.
 - **Neue Ereignisart:** Dataclass in `events.py`, Behandlung in
   `Aggregator.add()`, Tabelle/Upsert in `store.py`.
 

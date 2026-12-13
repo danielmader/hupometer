@@ -17,7 +17,10 @@ class Detection:
     y: int
     w: int
     h: int
-    area: float  # Konturfläche in Pixeln
+    area: float  # Konturfläche in Pixeln (beim Erkennungsmodell: Rahmenfläche)
+    #: Klasse aus dem Erkennungsmodell (Name aus video.classify); bei Bewegung
+    #: leer, mit ``hybrid`` die des Modellrahmens, der sich mit ihr deckt
+    label: str = ""
 
     @property
     def centroid(self) -> np.ndarray:

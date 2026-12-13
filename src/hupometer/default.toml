@@ -50,6 +50,7 @@ status_interval_s = 60
 #  VIDEO
 # -----------------------------------------------------------------------------
 [video]
+# Kamera auswerten; false = nur das Mikrofon.
 enabled = true
 # "opencv"   = USB-Webcam (V4L2), Videodatei oder Stream-URL
 # "picamera2" = Raspberry-Pi-Kameramodul über CSI (benötigt python3-picamera2)
@@ -100,6 +101,12 @@ polygon = []
 
 
 [video.detector]
+# "motion": Bewegungserkennung mit Hintergrundmodell (läuft auf dem Pi 2).
+# "model":  Erkennungsmodell [video.model] bei Tag, für Pi 4/5 oder PC; nachts
+#           zählen weiter die Lichter, dafür läuft das Hintergrundmodell mit.
+# "hybrid": Bewegung zählt, das Modell nennt den Typ eines bewegten Rahmens,
+#           den es auch sieht; sonst gilt video.classify. Für Pi 4/5 oder PC.
+method = "motion"
 # Hintergrundmodell (OpenCV MOG2)
 # Anzahl Bilder, aus denen der Hintergrund gelernt wird.
 history = 500
@@ -120,6 +127,25 @@ min_area_px = 150
 max_area_px = 0
 # Bilder nach dem Start, in denen nur gelernt und nichts erkannt wird.
 warmup_frames = 100
+
+
+[video.model]
+# Erkennungsmodell YOLOX-nano (Apache-2.0, ONNX) für video.detector.method =
+# "model" und "hybrid". Datei holen und prüfen: hupometer model-download
+path = "/var/lib/hupometer/yolox_nano.onnx"
+# Eingabegröße des Modells in Pixeln (YOLOX-nano: 416).
+input_size = 416
+# Mindestsicherheit einer Erkennung (0 … 1) und Überlappung, ab der zwei
+# Rahmen als dasselbe Objekt gelten.
+score_threshold = 0.3
+nms_threshold = 0.45
+# Klasse aus [video.classify] je erkanntem Typ; "" = mit "model" nicht
+# zählen, mit "hybrid" Klasse nach Größe wie bei der Bewegungserkennung.
+car = "pkw"
+bus = "lkw_bus"
+truck = "lkw_bus"
+bicycle = "zweirad"
+motorcycle = "zweirad"
 
 
 [video.tracker]
@@ -220,12 +246,14 @@ vehicle_class = "unbekannt"
 #  AUDIO
 # -----------------------------------------------------------------------------
 [audio]
+# Mikrofon auswerten; false = nur die Kamera.
 enabled = true
 # Derzeit "arecord" (ALSA-Werkzeug aus alsa-utils).
 backend = "arecord"
 # ALSA-Gerät, z. B. "plughw:1,0" für die erste USB-Soundkarte.
 # Liste: `arecord -L` bzw. `arecord -l`.
 device = "default"
+# Abtastrate (Hz).
 sample_rate = 16000
 # Analyseblock in Samples (2048 bei 16 kHz = 128 ms, Auflösung 7,8 Hz).
 block_size = 2048

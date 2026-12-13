@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from ..config import DETECTOR_METHODS
 from .detector import Detection
 from .geometry import to_pixels
 
@@ -108,15 +109,15 @@ def draw_overlay(image: np.ndarray, detections: list[Detection], pipeline) -> np
             if v is not None:
                 label += f" {v:.0f} km/h"
             size = counter.estimate_size(tr.observations)
-            label += f" {counter.classify(size)} ({size:.1f} {unit})"
+            label += f" {counter.track_class(tr, size)} ({size:.1f} {unit})"
             x, y = cv.p((tr.last.det.x, tr.last.det.y))
             cv.text(label, (x, max(14, y - 5)), CYAN)
 
     # Kopfzeile
-    info = f"{pipeline.fps:4.1f} fps"
+    info = f"{DETECTOR_METHODS[pipeline.method]}  {pipeline.fps:4.1f} fps"
     if counter is not None and counter.night_mode:
         info += "  Nacht"
-    if pipeline.detector.warming_up:
+    if pipeline.detector.warming_up:  # auch das Modell wartet die Lernphase ab
         info += "  lerne Hintergrund ..."
     if counter is not None:
         info += "  |  " + "   ".join(f"{k}: {v}" for k, v in counter.totals.items())
